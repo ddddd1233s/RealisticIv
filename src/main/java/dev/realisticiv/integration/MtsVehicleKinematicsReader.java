@@ -17,14 +17,14 @@ public final class MtsVehicleKinematicsReader {
         public final double headingX;
         public final double headingY;
         public final double headingZ;
-        public final double yaw;
-        public final double pitch;
-        public final double roll;
+        public final double angleX;
+        public final double angleY;
+        public final double angleZ;
 
         private Snapshot(double reportedMass, double currentMass,
                          double axialVelocity, double groundVelocity,
                          double headingX, double headingY, double headingZ,
-                         double yaw, double pitch, double roll) {
+                         double angleX, double angleY, double angleZ) {
             this.reportedMass = reportedMass;
             this.currentMass = currentMass;
             this.axialVelocity = axialVelocity;
@@ -32,9 +32,9 @@ public final class MtsVehicleKinematicsReader {
             this.headingX = headingX;
             this.headingY = headingY;
             this.headingZ = headingZ;
-            this.yaw = yaw;
-            this.pitch = pitch;
-            this.roll = roll;
+            this.angleX = angleX;
+            this.angleY = angleY;
+            this.angleZ = angleZ;
         }
     }
 
