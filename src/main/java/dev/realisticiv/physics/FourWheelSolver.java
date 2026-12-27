@@ -78,36 +78,41 @@ public final class FourWheelSolver {
             WheelConfig c = configs[i];
             WheelInput in = inputs[i];
             WheelResult out = total.wheels[i];
-
+            if (c == null || in == null) {
+                throw new IllegalArgumentException("Wheel configs and inputs cannot contain null entries");
+            }
             if (!in.inContact) continue;
             double compression = clamp(in.compressionM, -c.maxDroopM, c.maxCompressionM);
             double spring = Math.max(0.0, c.springRateNpm * Math.max(0.0, compression));
-            double damper = c.damperRateNspm * in.compressionVelocityMps;
+            double compressionVelocity = finiteOrZero(in.compressionVelocityMps);
+            double damper = Math.max(0.0, c.damperRateNspm) * compressionVelocity;
             out.suspensionForceN = Math.max(0.0, spring + damper);
             // Static load is distributed evenly; suspension motion transfers load per corner.
             out.normalLoadN = Math.max(0.0, sprungMassKg * G / 4.0
                     + out.suspensionForceN);
             total.totalNormalLoadN += out.normalLoadN;
 
-            double mu = Math.max(0.0, in.surfaceGrip);
-            double fx = c.longitudinalStiffnessN * in.slipRatio;
-            double fy = -c.corneringStiffnessN * Math.tan(clamp(in.slipAngleRad, -1.35, 1.35));
+            double mu = Math.max(0.0, finiteOrZero(in.surfaceGrip));
+            double fx = Math.max(0.0, c.longitudinalStiffnessN) * finiteOrZero(in.slipRatio);
+            double fy = -Math.max(0.0, c.corneringStiffnessN)
+                    * Math.tan(clamp(finiteOrZero(in.slipAngleRad), -1.35, 1.35));
 
-            // Rotate tire forces from wheel frame into chassis frame.
+            // Apply the combined-slip friction circle in tire coordinates.  Scaling
+            // here also keeps the wheel reaction torque consistent with the force
+            // that the tire can actually transmit to the road.
+            double limit = mu * out.normalLoadN;
+            double magnitude = Math.sqrt(fx * fx + fy * fy);
+            if (magnitude > limit && magnitude > EPSILON) {
+                double scale = limit / magnitude;
+                fx *= scale;
+                fy *= scale;
+            }
+
+            // Rotate the limited tire forces from wheel frame into chassis frame.
             double cs = Math.cos(c.steerAngleRad);
             double sn = Math.sin(c.steerAngleRad);
             double bodyFx = fx * cs - fy * sn;
             double bodyFy = fx * sn + fy * cs;
-
-            // Combined-slip friction circle prevents longitudinal and lateral force
-            // from independently exceeding the available tire-road friction.
-            double limit = mu * out.normalLoadN;
-            double magnitude = Math.sqrt(bodyFx * bodyFx + bodyFy * bodyFy);
-            if (magnitude > limit && magnitude > EPSILON) {
-                double scale = limit / magnitude;
-                bodyFx *= scale;
-                bodyFy *= scale;
-            }
             out.longitudinalForceN = bodyFx;
             out.lateralForceN = bodyFy;
 
@@ -124,6 +129,10 @@ public final class FourWheelSolver {
             total.yawMomentNm += c.xM * bodyFy - c.yM * bodyFx;
         }
         return total;
+    }
+
+    private static double finiteOrZero(double value) {
+        return Double.isNaN(value) || Double.isInfinite(value) ? 0.0 : value;
     }
 
     private static double clamp(double value, double min, double max) {
