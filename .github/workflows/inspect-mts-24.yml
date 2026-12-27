@@ -30,6 +30,7 @@ jobs:
           jar tf ImmersiveVehicles-1.12.2-24.0.0.jar > mts-api-report/class-list.txt
           for cls in \
             minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics \
+            minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding \
             minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving \
             minecrafttransportsimulator.entities.instances.AEntityVehicleE_Powered \
             minecrafttransportsimulator.entities.instances.PartEngine \
@@ -42,6 +43,8 @@ jobs:
             javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
           done
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics > mts-api-report/vehicle-physics-bytecode.txt 2>&1 || true
+          javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving > mts-api-report/moving-vehicle-bytecode.txt 2>&1 || true
+          javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding > mts-api-report/colliding-vehicle-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection > mts-api-report/ground-device-bytecode.txt 2>&1 || true
           grep -E '^(minecrafttransportsimulator/(entities/instances/(EntityVehicleF_Physics|AEntityVehicleD_Moving|AEntityVehicleE_Powered|PartEngine|PartGroundDevice)|baseclasses/(VehicleGroundDeviceCollection|VehicleGroundDeviceBox|Point3D|ComputedVariable))\\.class)$' mts-api-report/class-list.txt > mts-api-report/physics-classes.txt || true
           cat mts-api-report/mcmod.info
