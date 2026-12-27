@@ -62,6 +62,34 @@ public class FourWheelSolverTest {
         assertEquals(0.0, result.yawMomentNm, 0.0);
     }
 
+    @Test
+    public void wheelReactionTorqueUsesGripLimitedLongitudinalForce() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (FourWheelSolver.WheelInput wheel : input) {
+            wheel.slipRatio = 1.0;
+            wheel.surfaceGrip = 0.1;
+        }
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1200.0, 1.0 / 60.0);
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            // At 10% grip, tire reaction torque is bounded by mu * Fz * radius.
+            assertTrue(Math.abs(wheel.wheelAngularAccelerationRadps2) < 100.0);
+        }
+    }
+
+    @Test
+    public void nonFiniteSlipInputsDoNotPoisonTheSolver() {
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].slipRatio = Double.NaN;
+        input[0].slipAngleRad = Double.POSITIVE_INFINITY;
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(configs(), input, 1000.0, 1.0 / 60.0);
+        assertTrue(Double.isFinite(result.forceXNewtons));
+        assertTrue(Double.isFinite(result.forceYNewtons));
+        assertTrue(Double.isFinite(result.yawMomentNm));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsWrongWheelCount() {
         FourWheelSolver.solve(new FourWheelSolver.WheelConfig[2],
