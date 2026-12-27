@@ -1,0 +1,70 @@
+package dev.realisticiv.physics;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class FourWheelSolverTest {
+    private FourWheelSolver.WheelConfig[] configs() {
+        FourWheelSolver.WheelConfig[] result = new FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < 4; i++) {
+            result[i] = new FourWheelSolver.WheelConfig();
+            result[i].xM = (i < 2) ? 1.2 : -1.2;
+            result[i].yM = (i % 2 == 0) ? 0.75 : -0.75;
+        }
+        return result;
+    }
+
+    private FourWheelSolver.WheelInput[] contacts() {
+        FourWheelSolver.WheelInput[] result = new FourWheelSolver.WheelInput[4];
+        for (int i = 0; i < 4; i++) {
+            result[i] = new FourWheelSolver.WheelInput();
+            result[i].compressionM = 0.075;
+        }
+        return result;
+    }
+
+    @Test
+    public void staticLoadIsDistributedAcrossFourWheels() {
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(configs(), contacts(), 1200.0, 1.0 / 60.0);
+        assertEquals(1200.0 * 9.80665, result.totalNormalLoadN, 1.0e-6);
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            assertEquals(1200.0 * 9.80665 / 4.0, wheel.normalLoadN, 1.0e-6);
+        }
+    }
+
+    @Test
+    public void frictionCircleCapsCombinedTireForce() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (FourWheelSolver.WheelInput wheel : input) {
+            wheel.slipRatio = 1.0;
+            wheel.slipAngleRad = 0.8;
+            wheel.surfaceGrip = 0.5;
+        }
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            double force = Math.hypot(wheel.longitudinalForceN, wheel.lateralForceN);
+            assertTrue(force <= 0.5 * wheel.normalLoadN + 1.0e-6);
+        }
+    }
+
+    @Test
+    public void noContactProducesNoTireForceOrYawMoment() {
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (FourWheelSolver.WheelInput wheel : input) wheel.inContact = false;
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(configs(), input, 900.0, 1.0 / 60.0);
+        assertEquals(0.0, result.totalNormalLoadN, 0.0);
+        assertEquals(0.0, result.forceXNewtons, 0.0);
+        assertEquals(0.0, result.forceYNewtons, 0.0);
+        assertEquals(0.0, result.yawMomentNm, 0.0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsWrongWheelCount() {
+        FourWheelSolver.solve(new FourWheelSolver.WheelConfig[2],
+                new FourWheelSolver.WheelInput[2], 1000.0, 1.0 / 60.0);
+    }
+}
