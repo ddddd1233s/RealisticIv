@@ -11,7 +11,7 @@ buildscript {
 apply plugin: 'java'
 apply plugin: 'net.minecraftforge.gradle'
 
-version = '0.1.1'
+version = '0.2.0'
 group = 'dev.realisticiv'
 archivesBaseName = 'RealisticIV'
 
@@ -49,7 +49,10 @@ jar {
             'Specification-Vendor': 'RealisticIV',
             'Specification-Version': '1',
             'Implementation-Title': project.name,
-            'Implementation-Version': project.version
+            'Implementation-Version': project.version,
+            'FMLCorePlugin': 'dev.realisticiv.core.RealisticIVCorePlugin',
+            'FMLCorePluginContainsFMLMod': 'true',
+            'ForceLoadAsMod': 'true'
         )
     }
 }
