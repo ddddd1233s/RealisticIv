@@ -38,21 +38,25 @@ public class RealisticIVTransformerTest {
         }
         assertNotNull(update);
 
-        boolean hookSeen = false;
-        boolean targetSeenAfterHook = false;
+        boolean beforeHookSeen = false;
+        boolean forceCallSeenAfterBeforeHook = false;
+        boolean afterHookSeen = false;
         for (AbstractInsnNode instruction = update.instructions.getFirst();
              instruction != null; instruction = instruction.getNext()) {
             if (!(instruction instanceof MethodInsnNode)) continue;
             MethodInsnNode call = (MethodInsnNode) instruction;
             if ("beforeMtsForces".equals(call.name)) {
-                hookSeen = true;
-            } else if (hookSeen && "getForcesAndMotions".equals(call.name)) {
-                targetSeenAfterHook = true;
+                beforeHookSeen = true;
+            } else if (beforeHookSeen && "getForcesAndMotions".equals(call.name)) {
+                forceCallSeenAfterBeforeHook = true;
+            } else if (forceCallSeenAfterBeforeHook && "afterMtsForces".equals(call.name)) {
+                afterHookSeen = true;
                 break;
             }
         }
-        assertTrue("hook must be injected", hookSeen);
-        assertTrue("hook must run before MTS force calculation", targetSeenAfterHook);
+        assertTrue("pre-force hook must be injected", beforeHookSeen);
+        assertTrue("MTS force calculation must follow the pre-hook", forceCallSeenAfterBeforeHook);
+        assertTrue("post-force hook must run after MTS force calculation", afterHookSeen);
     }
 
     private static final class MethodVisitorBuilder {
