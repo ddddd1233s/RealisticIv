@@ -13,7 +13,7 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 /**
  * Inserts a read-only callback after MTS has refreshed ground contacts and
- * immediately before its own force calculation starts.
+ * immediately before and after its own force calculation.
  */
 public final class RealisticIVTransformer implements IClassTransformer {
     private static final String TARGET =
@@ -50,6 +50,11 @@ public final class RealisticIVTransformer implements IClassTransformer {
                         hook.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
                                 "beforeMtsForces", "(Ljava/lang/Object;)V", false));
                         method.instructions.insertBefore(instruction, hook);
+                        InsnList afterHook = new InsnList();
+                        afterHook.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                        afterHook.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
+                                "afterMtsForces", "(Ljava/lang/Object;)V", false));
+                        method.instructions.insert(instruction, afterHook);
                         injected = true;
                         break;
                     }
@@ -65,7 +70,7 @@ public final class RealisticIVTransformer implements IClassTransformer {
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             classNode.accept(writer);
             MtsTransformerStatus.markInstalled();
-            System.out.println("[RealisticIV] Installed MTS 24.0.0 pre-force hook.");
+            System.out.println("[RealisticIV] Installed MTS 24.0.0 pre/post-force hooks.");
             return writer.toByteArray();
         } catch (Throwable error) {
             System.err.println("[RealisticIV] Could not transform MTS vehicle update; "
