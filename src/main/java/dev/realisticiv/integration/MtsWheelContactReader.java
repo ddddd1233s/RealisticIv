@@ -66,6 +66,16 @@ public final class MtsWheelContactReader {
             this.motiveFriction = motiveFriction;
             this.lateralFriction = lateralFriction;
         }
+
+        /** MTS height is wheel diameter; Minecraft world units map to meters here. */
+        public double getWheelRadiusMeters() {
+            return MtsWheelUnits.radiusMetersFromHeight(height);
+        }
+
+        /** MTS angularVelocity is accumulated once per 20 TPS vehicle update. */
+        public double getAngularVelocityRadPerSecond() {
+            return MtsWheelUnits.radiansPerSecondFromAngularVelocity(angularVelocity);
+        }
     }
 
     private static final String[] CORNER_BOX_FIELDS = {
