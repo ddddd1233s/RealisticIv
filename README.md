@@ -44,3 +44,9 @@ The exact 24.0.0 JAR is inspected by `.github/workflows/inspect-mts-24.yml`. Con
 
 ## License
 Project source is provided under MIT. Immersive Vehicles/MTS and third-party vehicle packs retain their own licenses.
+
+
+## MTS chassis and engine trace (24.0.0)
+The pre-force adapter now also captures a read-only chassis snapshot: MTS-reported mass, current mass, axial velocity, ground velocity, heading-vector components, and the three raw rotation-angle components. These are deliberately exposed in MTS-native form; the adapter does not assume that MTS velocity fields are meters/second or that rotation components map to yaw/pitch/roll without a separate axis/sign verification. The snapshot is cached per vehicle alongside the four wheel groups.
+
+Bytecode inspection of `EntityVehicleF_Physics.getForcesAndMotions()` shows that MTS iterates vehicle parts and calls `PartEngine.addToForceOutput(thrustForce, thrustTorque)` for engines before continuing its own force and motion calculations. The engine routine derives its intermediate output from target RPM, current RPM, gear ratio, axle ratio, fuel/supercharger factors, wheel friction, and driven-wheel state, and updates driven-wheel angular behavior. That intermediate scalar is an MTS internal force quantity, not yet proven to be SI newtons or wheel torque in N·m. RealisticIV therefore records chassis inputs only at this stage and does not substitute its SI tire solver or reinterpret engine output until the remaining unit conversions and force application path are verified.
