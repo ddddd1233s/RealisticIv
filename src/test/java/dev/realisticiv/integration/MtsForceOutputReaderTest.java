@@ -20,6 +20,9 @@ public class MtsForceOutputReaderTest {
 
     public static class Vehicle extends Parent {
         private double thrustForceValue = 15.0;
+        private Vector totalForce = new Vector(1.0, 2.0, 3.0);
+        private Vector totalTorque = new Vector(4.0, 5.0, 6.0);
+        private Vector motion = new Vector(7.0, 8.0, 9.0);
     }
 
     @Test
@@ -32,6 +35,10 @@ public class MtsForceOutputReaderTest {
         assertEquals(15.0, output.thrustForceValue, 0.0);
         assertEquals(5.0, output.getThrustMagnitude(), 0.0);
         assertEquals(12.0, output.getTorqueMagnitude(), 0.0);
+        assertEquals(1.0, output.totalForceX, 0.0);
+        assertEquals(6.0, output.totalTorqueZ, 0.0);
+        assertEquals(7.0, output.motionX, 0.0);
+        assertEquals(9.0, output.motionZ, 0.0);
     }
 
     @Test
