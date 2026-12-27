@@ -1,0 +1,128 @@
+package dev.realisticiv.physics;
+
+/**
+ * Four-corner suspension and tire-force solver.
+ *
+ * Inputs are supplied by the game adapter (wheel raycasts/contact patch data).
+ * Coordinates: x forward, y left, z up; all values use SI units.
+ * This class deliberately has no dependency on MTS internals.
+ */
+public final class FourWheelSolver {
+    private static final double G = 9.80665;
+    private static final double EPSILON = 1.0e-6;
+
+    private FourWheelSolver() { }
+
+    public static final class WheelConfig {
+        public double springRateNpm = 35000.0;
+        public double damperRateNspm = 4200.0;
+        public double maxCompressionM = 0.30;
+        public double maxDroopM = 0.12;
+        public double longitudinalStiffnessN = 90000.0;
+        public double corneringStiffnessN = 65000.0;
+        public double wheelRadiusM = 0.34;
+        public double xM;
+        public double yM;
+        public double steerAngleRad;
+        public double driveTorqueNm;
+        public double brakeTorqueNm;
+    }
+
+    public static final class WheelInput {
+        /** Suspension compression: positive when the wheel moves upward into the body. */
+        public double compressionM;
+        /** Positive compression velocity increases spring/damper load. */
+        public double compressionVelocityMps;
+        /** Dimensionless longitudinal slip ratio. */
+        public double slipRatio;
+        /** Tire slip angle in radians. */
+        public double slipAngleRad;
+        public double surfaceGrip = 1.0;
+        public boolean inContact = true;
+    }
+
+    public static final class WheelResult {
+        public double normalLoadN;
+        public double longitudinalForceN;
+        public double lateralForceN;
+        public double suspensionForceN;
+        public double wheelAngularAccelerationRadps2;
+    }
+
+    public static final class AxleResult {
+        public final WheelResult[] wheels = new WheelResult[4];
+        public double forceXNewtons;
+        public double forceYNewtons;
+        public double yawMomentNm;
+        public double totalNormalLoadN;
+        public AxleResult() {
+            for (int i = 0; i < wheels.length; i++) wheels[i] = new WheelResult();
+        }
+    }
+
+    /**
+     * Solves four independent contact patches and combines their forces/moments.
+     * Wheel order is caller-defined; each config carries its own position/steer.
+     */
+    public static AxleResult solve(WheelConfig[] configs, WheelInput[] inputs,
+                                   double sprungMassKg, double dtSeconds) {
+        if (configs == null || inputs == null || configs.length != 4 || inputs.length != 4)
+            throw new IllegalArgumentException("Exactly four wheel configs and inputs are required");
+        if (!(dtSeconds > 0.0) || !(sprungMassKg > 0.0))
+            throw new IllegalArgumentException("Mass and timestep must be positive");
+
+        AxleResult total = new AxleResult();
+        for (int i = 0; i < 4; i++) {
+            WheelConfig c = configs[i];
+            WheelInput in = inputs[i];
+            WheelResult out = total.wheels[i];
+
+            if (!in.inContact) continue;
+            double compression = clamp(in.compressionM, -c.maxDroopM, c.maxCompressionM);
+            double spring = Math.max(0.0, c.springRateNpm * Math.max(0.0, compression));
+            double damper = c.damperRateNspm * in.compressionVelocityMps;
+            out.suspensionForceN = Math.max(0.0, spring + damper);
+            // Static load is distributed evenly; suspension motion transfers load per corner.
+            out.normalLoadN = Math.max(0.0, sprungMassKg * G / 4.0
+                    + out.suspensionForceN - c.springRateNpm * 0.075);
+            total.totalNormalLoadN += out.normalLoadN;
+
+            double mu = Math.max(0.0, in.surfaceGrip);
+            double fx = c.longitudinalStiffnessN * in.slipRatio;
+            double fy = -c.corneringStiffnessN * Math.tan(clamp(in.slipAngleRad, -1.35, 1.35));
+
+            // Rotate tire forces from wheel frame into chassis frame.
+            double cs = Math.cos(c.steerAngleRad);
+            double sn = Math.sin(c.steerAngleRad);
+            double bodyFx = fx * cs - fy * sn;
+            double bodyFy = fx * sn + fy * cs;
+
+            // Combined-slip friction circle prevents longitudinal and lateral force
+            // from independently exceeding the available tire-road friction.
+            double limit = mu * out.normalLoadN;
+            double magnitude = Math.sqrt(bodyFx * bodyFx + bodyFy * bodyFy);
+            if (magnitude > limit && magnitude > EPSILON) {
+                double scale = limit / magnitude;
+                bodyFx *= scale;
+                bodyFy *= scale;
+            }
+            out.longitudinalForceN = bodyFx;
+            out.lateralForceN = bodyFy;
+
+            double tireTorque = -fx * c.wheelRadiusM;
+            double brakeSign = Math.abs(in.slipRatio) < 0.002 ? 0.0 : Math.signum(in.slipRatio);
+            double brakeTorque = -brakeSign * Math.max(0.0, c.brakeTorqueNm);
+            out.wheelAngularAccelerationRadps2 =
+                    (c.driveTorqueNm + tireTorque + brakeTorque) / 1.2;
+
+            total.forceXNewtons += bodyFx;
+            total.forceYNewtons += bodyFy;
+            total.yawMomentNm += c.xM * bodyFy - c.yM * bodyFx;
+        }
+        return total;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+}
