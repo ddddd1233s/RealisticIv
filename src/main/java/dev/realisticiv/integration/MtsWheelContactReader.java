@@ -40,7 +40,97 @@ public final class MtsWheelContactReader {
         }
     }
 
+    public static final class CornerContact {
+        public final int cornerIndex;
+        public final int contactCount;
+        public final double x;
+        public final double y;
+        public final double z;
+        public final double angularVelocity;
+        public final double width;
+        public final double height;
+        public final double motiveFriction;
+        public final double lateralFriction;
+
+        private CornerContact(int cornerIndex, int contactCount, double x, double y, double z,
+                              double angularVelocity, double width, double height,
+                              double motiveFriction, double lateralFriction) {
+            this.cornerIndex = cornerIndex;
+            this.contactCount = contactCount;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.angularVelocity = angularVelocity;
+            this.width = width;
+            this.height = height;
+            this.motiveFriction = motiveFriction;
+            this.lateralFriction = lateralFriction;
+        }
+    }
+
+    private static final String[] CORNER_BOX_FIELDS = {
+            "frontLeftGDB", "frontRightGDB", "rearLeftGDB", "rearRightGDB"
+    };
+
     private MtsWheelContactReader() { }
+
+    /**
+     * Returns four stable corner slots in FL, FR, RL, RR order. Each slot
+     * averages all currently grounded devices assigned by MTS to that box.
+     */
+    public static CornerContact[] readCorners(Object vehicle)
+            throws ReflectiveOperationException {
+        CornerContact[] result = new CornerContact[4];
+        if (vehicle == null) return result;
+
+        Object collective = findField(vehicle.getClass(), "groundDeviceCollective").get(vehicle);
+        if (collective == null || !COLLECTION_CLASS.equals(collective.getClass().getName())) {
+            return result;
+        }
+
+        Object groundedObject = collective.getClass().getField("groundedGroundDevices")
+                .get(collective);
+        if (!(groundedObject instanceof Set<?>)) return result;
+        Set<?> grounded = (Set<?>) groundedObject;
+
+        for (int corner = 0; corner < CORNER_BOX_FIELDS.length; corner++) {
+            Field boxField = findField(collective.getClass(), CORNER_BOX_FIELDS[corner]);
+            Object box = boxField.get(collective);
+            if (box == null) continue;
+            Method getDevices = box.getClass().getMethod("getGroundDevices");
+            Object devicesObject = getDevices.invoke(box);
+            if (!(devicesObject instanceof Iterable<?>)) continue;
+
+            double x = 0, y = 0, z = 0, omega = 0;
+            double width = 0, height = 0, motive = 0, lateral = 0;
+            int count = 0;
+            for (Object part : (Iterable<?>) devicesObject) {
+                if (part == null || !grounded.contains(part)) continue;
+                Contact contact = readContact(part);
+                if (contact == null) continue;
+                x += contact.x;
+                y += contact.y;
+                z += contact.z;
+                omega += contact.angularVelocity;
+                width += contact.width;
+                height += contact.height;
+                motive += contact.motiveFriction;
+                lateral += contact.lateralFriction;
+                count++;
+            }
+            double divisor = count == 0 ? 1.0 : count;
+            result[corner] = new CornerContact(corner, count,
+                    count == 0 ? Double.NaN : x / divisor,
+                    count == 0 ? Double.NaN : y / divisor,
+                    count == 0 ? Double.NaN : z / divisor,
+                    count == 0 ? Double.NaN : omega / divisor,
+                    count == 0 ? Double.NaN : width / divisor,
+                    count == 0 ? Double.NaN : height / divisor,
+                    count == 0 ? Double.NaN : motive / divisor,
+                    count == 0 ? Double.NaN : lateral / divisor);
+        }
+        return result;
+    }
 
     public static List<Contact> read(Object vehicle) throws ReflectiveOperationException {
         if (vehicle == null) return Collections.emptyList();
@@ -57,24 +147,8 @@ public final class MtsWheelContactReader {
 
         List<Contact> contacts = new ArrayList<Contact>();
         for (Object part : (Set<?>) grounded) {
-            if (part == null) continue;
-            Class<?> type = part.getClass();
-            boolean inContact = readBoolean(type.getField("contactThisTick"), part);
-            if (!inContact) continue;
-
-            Object point = type.getField("wheelbasePoint").get(part);
-            if (point == null) continue;
-            Class<?> pointType = point.getClass();
-            double x = readNumber(pointType.getField("x"), point);
-            double y = readNumber(pointType.getField("y"), point);
-            double z = readNumber(pointType.getField("z"), point);
-
-            double omega = readNumber(type.getField("angularVelocity"), part);
-            double width = invokeNumber(type.getMethod("getWidth"), part);
-            double height = invokeNumber(type.getMethod("getHeight"), part);
-            double motive = readComputedVariable(type.getField("motiveFrictionVar"), part);
-            double lateral = readComputedVariable(type.getField("lateralFrictionVar"), part);
-            contacts.add(new Contact(x, y, z, omega, width, height, motive, lateral));
+            Contact contact = readContact(part);
+            if (contact != null) contacts.add(contact);
         }
 
         Collections.sort(contacts, new Comparator<Contact>() {
@@ -86,6 +160,26 @@ public final class MtsWheelContactReader {
             }
         });
         return Collections.unmodifiableList(contacts);
+    }
+
+    private static Contact readContact(Object part) throws ReflectiveOperationException {
+        if (part == null) return null;
+        Class<?> type = part.getClass();
+        if (!readBoolean(type.getField("contactThisTick"), part)) return null;
+
+        Object point = type.getField("wheelbasePoint").get(part);
+        if (point == null) return null;
+        Class<?> pointType = point.getClass();
+        double x = readNumber(pointType.getField("x"), point);
+        double y = readNumber(pointType.getField("y"), point);
+        double z = readNumber(pointType.getField("z"), point);
+
+        double omega = readNumber(type.getField("angularVelocity"), part);
+        double width = invokeNumber(type.getMethod("getWidth"), part);
+        double height = invokeNumber(type.getMethod("getHeight"), part);
+        double motive = readComputedVariable(type.getField("motiveFrictionVar"), part);
+        double lateral = readComputedVariable(type.getField("lateralFrictionVar"), part);
+        return new Contact(x, y, z, omega, width, height, motive, lateral);
     }
 
     private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
