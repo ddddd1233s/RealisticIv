@@ -70,8 +70,9 @@ public final class FourWheelSolver {
                                    double sprungMassKg, double dtSeconds) {
         if (configs == null || inputs == null || configs.length != 4 || inputs.length != 4)
             throw new IllegalArgumentException("Exactly four wheel configs and inputs are required");
-        if (!(dtSeconds > 0.0) || !(sprungMassKg > 0.0))
-            throw new IllegalArgumentException("Mass and timestep must be positive");
+        if (!(dtSeconds > 0.0) || Double.isInfinite(dtSeconds)
+                || !(sprungMassKg > 0.0) || Double.isInfinite(sprungMassKg))
+            throw new IllegalArgumentException("Mass and timestep must be finite and positive");
 
         AxleResult total = new AxleResult();
         for (int i = 0; i < 4; i++) {
@@ -82,10 +83,14 @@ public final class FourWheelSolver {
                 throw new IllegalArgumentException("Wheel configs and inputs cannot contain null entries");
             }
             if (!in.inContact) continue;
-            double compression = clamp(in.compressionM, -c.maxDroopM, c.maxCompressionM);
-            double spring = Math.max(0.0, c.springRateNpm * Math.max(0.0, compression));
+            double compression = clamp(finiteOrZero(in.compressionM),
+                    -Math.max(0.0, finiteOrZero(c.maxDroopM)),
+                     Math.max(0.0, finiteOrZero(c.maxCompressionM)));
+            double spring = Math.max(0.0, finiteOrZero(c.springRateNpm))
+                    * Math.max(0.0, compression);
             double compressionVelocity = finiteOrZero(in.compressionVelocityMps);
-            double damper = Math.max(0.0, c.damperRateNspm) * compressionVelocity;
+            double damper = Math.max(0.0, finiteOrZero(c.damperRateNspm))
+                    * compressionVelocity;
             out.suspensionForceN = Math.max(0.0, spring + damper);
             // Static load is distributed evenly; suspension motion transfers load per corner.
             out.normalLoadN = Math.max(0.0, sprungMassKg * G / 4.0
@@ -116,17 +121,20 @@ public final class FourWheelSolver {
             out.longitudinalForceN = bodyFx;
             out.lateralForceN = bodyFy;
 
-            double tireTorque = -fx * c.wheelRadiusM;
-            double rotationSign = Math.abs(in.wheelAngularVelocityRadps) > 0.05
-                    ? Math.signum(in.wheelAngularVelocityRadps) : Math.signum(c.driveTorqueNm + tireTorque);
-            double brakeTorque = -rotationSign * Math.max(0.0, c.brakeTorqueNm);
-            double wheelInertia = Math.max(0.05, c.wheelInertiaKgM2);
+            double wheelRadius = Math.max(0.05, finiteOrZero(c.wheelRadiusM));
+            double tireTorque = -fx * wheelRadius;
+            double wheelSpeed = finiteOrZero(in.wheelAngularVelocityRadps);
+            double driveTorque = finiteOrZero(c.driveTorqueNm);
+            double rotationSign = Math.abs(wheelSpeed) > 0.05
+                    ? Math.signum(wheelSpeed) : Math.signum(driveTorque + tireTorque);
+            double brakeTorque = -rotationSign * Math.max(0.0, finiteOrZero(c.brakeTorqueNm));
+            double wheelInertia = Math.max(0.05, finiteOrZero(c.wheelInertiaKgM2));
             out.wheelAngularAccelerationRadps2 =
-                    (c.driveTorqueNm + tireTorque + brakeTorque) / wheelInertia;
+                    (driveTorque + tireTorque + brakeTorque) / wheelInertia;
 
             total.forceXNewtons += bodyFx;
             total.forceYNewtons += bodyFy;
-            total.yawMomentNm += c.xM * bodyFy - c.yM * bodyFx;
+            total.yawMomentNm += finiteOrZero(c.xM) * bodyFy - finiteOrZero(c.yM) * bodyFx;
         }
         return total;
     }
