@@ -38,9 +38,9 @@ public class MtsVehicleKinematicsReaderTest {
         assertEquals(4.5, state.axialVelocity, 0.0);
         assertEquals(5.25, state.groundVelocity, 0.0);
         assertEquals(1.0, state.headingZ, 0.0);
-        assertEquals(11.0, state.yaw, 0.0);
-        assertEquals(22.0, state.pitch, 0.0);
-        assertEquals(33.0, state.roll, 0.0);
+        assertEquals(11.0, state.angleX, 0.0);
+        assertEquals(22.0, state.angleY, 0.0);
+        assertEquals(33.0, state.angleZ, 0.0);
     }
 
     @Test
