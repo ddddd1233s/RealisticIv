@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "realisticiv",
+    "name": "RealisticIV",
+    "description": "Experimental vehicle physics layer for Immersive Vehicles 24.0.0.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/ddddd1233s/RealisticIv",
+    "authorList": ["RealisticIV contributors"],
+    "dependencies": ["required-after:forge"]
+  }
+]
