@@ -1,7 +1,6 @@
 package dev.realisticiv.integration;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -17,9 +16,9 @@ import org.apache.logging.log4j.Logger;
  */
 public final class MtsPhysicsHook {
     private static final Logger LOGGER = LogManager.getLogger("realisticiv/physics-hook");
-    private static final Map<Entity, List<MtsWheelContactReader.Contact>> LATEST =
+    private static final Map<Entity, MtsWheelContactReader.CornerContact[]> LATEST =
             Collections.synchronizedMap(
-                    new WeakHashMap<Entity, List<MtsWheelContactReader.Contact>>());
+                    new WeakHashMap<Entity, MtsWheelContactReader.CornerContact[]>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
 
@@ -31,18 +30,28 @@ public final class MtsPhysicsHook {
         if (vehicle.world == null || vehicle.world.isRemote) return;
 
         try {
-            List<MtsWheelContactReader.Contact> contacts =
-                    MtsWheelContactReader.read(vehicle);
-            LATEST.put(vehicle, contacts);
-            if (!contacts.isEmpty()) {
+            MtsWheelContactReader.CornerContact[] corners =
+                    MtsWheelContactReader.readCorners(vehicle);
+            LATEST.put(vehicle, corners);
+
+            int contactCount = 0;
+            MtsWheelContactReader.CornerContact first = null;
+            for (MtsWheelContactReader.CornerContact corner : corners) {
+                if (corner != null && corner.contactCount > 0) {
+                    contactCount += corner.contactCount;
+                    if (first == null) first = corner;
+                }
+            }
+            if (first != null) {
                 synchronized (REPORTED) {
                     if (REPORTED.add(vehicle)) {
-                        MtsWheelContactReader.Contact first = contacts.get(0);
                         LOGGER.info("MTS pre-force hook active for vehicle {}: {} grounded "
-                                        + "devices; first localPos=[{}, {}, {}], omega={} rad/s, "
+                                        + "devices across four corner groups; first corner={} "
+                                        + "localPos=[{}, {}, {}], angularVelocity={}, "
                                         + "friction=[{}, {}].",
-                                vehicle.getEntityId(), contacts.size(), first.x, first.y, first.z,
-                                first.angularVelocity, first.motiveFriction, first.lateralFriction);
+                                vehicle.getEntityId(), contactCount, first.cornerIndex,
+                                first.x, first.y, first.z, first.angularVelocity,
+                                first.motiveFriction, first.lateralFriction);
                     }
                 }
             }
@@ -51,8 +60,8 @@ public final class MtsPhysicsHook {
         }
     }
 
-    public static List<MtsWheelContactReader.Contact> getLatestContacts(Entity vehicle) {
-        List<MtsWheelContactReader.Contact> contacts = LATEST.get(vehicle);
-        return contacts == null ? Collections.<MtsWheelContactReader.Contact>emptyList() : contacts;
+    public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
+        MtsWheelContactReader.CornerContact[] corners = LATEST.get(vehicle);
+        return corners == null ? new MtsWheelContactReader.CornerContact[0] : corners.clone();
     }
 }
