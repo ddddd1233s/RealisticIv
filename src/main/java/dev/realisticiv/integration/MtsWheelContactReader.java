@@ -74,17 +74,22 @@ public final class MtsWheelContactReader {
 
     private MtsWheelContactReader() { }
 
+    public static CornerContact[] emptyCorners() {
+        CornerContact[] result = new CornerContact[4];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = new CornerContact(i, 0, Double.NaN, Double.NaN, Double.NaN,
+                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+        }
+        return result;
+    }
+
     /**
      * Returns four stable corner slots in FL, FR, RL, RR order. Each slot
      * averages all currently grounded devices assigned by MTS to that box.
      */
     public static CornerContact[] readCorners(Object vehicle)
             throws ReflectiveOperationException {
-        CornerContact[] result = new CornerContact[4];
-        for (int i = 0; i < result.length; i++) {
-            result[i] = new CornerContact(i, 0, Double.NaN, Double.NaN, Double.NaN,
-                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
-        }
+        CornerContact[] result = emptyCorners();
         if (vehicle == null) return result;
 
         Object collective = findField(vehicle.getClass(), "groundDeviceCollective").get(vehicle);
