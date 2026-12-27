@@ -19,6 +19,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelContactReader.CornerContact[]> LATEST =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelContactReader.CornerContact[]>());
+    private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
 
@@ -33,6 +36,9 @@ public final class MtsPhysicsHook {
             MtsWheelContactReader.CornerContact[] corners =
                     MtsWheelContactReader.readCorners(vehicle);
             LATEST.put(vehicle, corners);
+            MtsVehicleKinematicsReader.Snapshot kinematics =
+                    MtsVehicleKinematicsReader.read(vehicle);
+            if (kinematics != null) KINEMATICS.put(vehicle, kinematics);
 
             int contactCount = 0;
             MtsWheelContactReader.CornerContact first = null;
@@ -58,6 +64,10 @@ public final class MtsPhysicsHook {
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS pre-force contact capture failed; original physics is unchanged.", error);
         }
+    }
+
+    public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
+        return KINEMATICS.get(vehicle);
     }
 
     public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
