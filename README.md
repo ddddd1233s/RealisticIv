@@ -26,16 +26,17 @@ Artifacts are written to `build/libs/`.
 - Wheel rotational inertia and brake torque.
 - Surface grip scaling, tire steering rotation and yaw-moment aggregation.
 - Baseline engine torque, gearing, braking, rolling resistance, aerodynamic drag and collision impulse.
-- Reflection-only MTS 24.0.0 runtime bridge, registered on Forge's server world-tick event.
-- Runtime bridge identifies real `EntityVehicleF_Physics` instances and reads their public `getMass()` API.
-- Read-only MTS contact adapter traverses `groundDeviceCollective.groundedGroundDevices` and snapshots `PartGroundDevice` local position, contact state, angular velocity, dimensions, and motive/lateral friction values.
-- Server diagnostics log the first grounded contact snapshot per vehicle; this is telemetry only and does not yet feed the replacement solver.
+- Forge 1.12.2 coremod transformer targets the exact MTS `AEntityVehicleD_Moving.update()` method.
+- It injects a read-only callback immediately before `getForcesAndMotions()`, after MTS has refreshed its ground-device collision state.
+- The callback reads `groundDeviceCollective.groundedGroundDevices` and snapshots each contacting `PartGroundDevice`: local position, angular velocity, dimensions, and motive/lateral friction.
+- A weak-keyed per-vehicle snapshot cache exposes the latest contact data to the next adapter stage.
+- The transformer has a bytecode regression test proving the hook is inserted before the MTS force calculation.
 - No MTS classes or vehicle-pack assets are redistributed.
 
 ## Integration boundary
-The runtime bridge is intentionally observational in this commit. It does not replace MTS movement, alter entity velocity, or claim to have completed multiplayer synchronization. This avoids applying two competing physics solvers before the MTS update lifecycle, wheel-contact data, and authoritative network-delta path have been fully traced.
+The injected hook is intentionally observational in this commit. It does not replace MTS movement, alter entity velocity, or claim to have completed multiplayer synchronization. This avoids applying two competing physics solvers before force mapping and the authoritative network-delta path have been fully traced.
 
-The exact 24.0.0 JAR is inspected by `.github/workflows/inspect-mts-24.yml`. Confirmed API points include `EntityVehicleF_Physics.getMass()`, protected `getForcesAndMotions()`, and `AEntityVehicleD_Moving.addToServerDeltas(...)`. The next integration stage is to hook the server-authoritative vehicle update and map actual ground-device contact data into `FourWheelSolver`.
+The exact 24.0.0 JAR is inspected by `.github/workflows/inspect-mts-24.yml`. Confirmed API points include `EntityVehicleF_Physics.getMass()`, `AEntityVehicleD_Moving.getForcesAndMotions()`, `groundDeviceCollective.groundedGroundDevices`, and `PartGroundDevice` contact fields. The next integration stage is to map the live MTS contacts and vehicle kinematics into the replacement solver, then route its output through MTS movement and server deltas.
 
 ## License
 Project source is provided under MIT. Immersive Vehicles/MTS and third-party vehicle packs retain their own licenses.
