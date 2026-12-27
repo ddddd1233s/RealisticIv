@@ -3,29 +3,32 @@ package dev.realisticiv.integration;
 import java.lang.reflect.Field;
 
 /**
- * Reads the engine/propeller force accumulator after MTS has completed
- * getForcesAndMotions(). Values remain raw MTS-native quantities.
+ * Reads MTS force accumulators after getForcesAndMotions() has returned.
+ * All values are raw MTS-native quantities, not asserted SI units.
  */
 public final class MtsForceOutputReader {
     public static final class Snapshot {
-        public final double thrustX;
-        public final double thrustY;
-        public final double thrustZ;
-        public final double torqueX;
-        public final double torqueY;
-        public final double torqueZ;
+        public final double thrustX, thrustY, thrustZ;
+        public final double torqueX, torqueY, torqueZ;
         public final double thrustForceValue;
+        public final double totalForceX, totalForceY, totalForceZ;
+        public final double totalTorqueX, totalTorqueY, totalTorqueZ;
+        public final double motionX, motionY, motionZ;
 
         private Snapshot(double thrustX, double thrustY, double thrustZ,
                          double torqueX, double torqueY, double torqueZ,
-                         double thrustForceValue) {
-            this.thrustX = thrustX;
-            this.thrustY = thrustY;
-            this.thrustZ = thrustZ;
-            this.torqueX = torqueX;
-            this.torqueY = torqueY;
-            this.torqueZ = torqueZ;
+                         double thrustForceValue,
+                         double totalForceX, double totalForceY, double totalForceZ,
+                         double totalTorqueX, double totalTorqueY, double totalTorqueZ,
+                         double motionX, double motionY, double motionZ) {
+            this.thrustX = thrustX; this.thrustY = thrustY; this.thrustZ = thrustZ;
+            this.torqueX = torqueX; this.torqueY = torqueY; this.torqueZ = torqueZ;
             this.thrustForceValue = thrustForceValue;
+            this.totalForceX = totalForceX; this.totalForceY = totalForceY;
+            this.totalForceZ = totalForceZ;
+            this.totalTorqueX = totalTorqueX; this.totalTorqueY = totalTorqueY;
+            this.totalTorqueZ = totalTorqueZ;
+            this.motionX = motionX; this.motionY = motionY; this.motionZ = motionZ;
         }
 
         public double getThrustMagnitude() {
@@ -43,9 +46,16 @@ public final class MtsForceOutputReader {
         if (vehicle == null) return null;
         Object thrust = field(vehicle.getClass(), "thrustForce").get(vehicle);
         Object torque = field(vehicle.getClass(), "thrustTorque").get(vehicle);
+        Object totalForce = field(vehicle.getClass(), "totalForce").get(vehicle);
+        Object totalTorque = field(vehicle.getClass(), "totalTorque").get(vehicle);
+        Object motion = field(vehicle.getClass(), "motion").get(vehicle);
         double scalar = number(field(vehicle.getClass(), "thrustForceValue").get(vehicle));
-        return new Snapshot(axis(thrust, "x"), axis(thrust, "y"), axis(thrust, "z"),
-                axis(torque, "x"), axis(torque, "y"), axis(torque, "z"), scalar);
+        return new Snapshot(
+                axis(thrust, "x"), axis(thrust, "y"), axis(thrust, "z"),
+                axis(torque, "x"), axis(torque, "y"), axis(torque, "z"), scalar,
+                axis(totalForce, "x"), axis(totalForce, "y"), axis(totalForce, "z"),
+                axis(totalTorque, "x"), axis(totalTorque, "y"), axis(totalTorque, "z"),
+                axis(motion, "x"), axis(motion, "y"), axis(motion, "z"));
     }
 
     private static double axis(Object vector, String axis) throws ReflectiveOperationException {
