@@ -21,6 +21,7 @@ public final class FourWheelSolver {
         public double longitudinalStiffnessN = 90000.0;
         public double corneringStiffnessN = 65000.0;
         public double wheelRadiusM = 0.34;
+        public double wheelInertiaKgM2 = 1.2;
         public double xM;
         public double yM;
         public double steerAngleRad;
@@ -35,6 +36,7 @@ public final class FourWheelSolver {
         public double compressionVelocityMps;
         /** Dimensionless longitudinal slip ratio. */
         public double slipRatio;
+        public double wheelAngularVelocityRadps;
         /** Tire slip angle in radians. */
         public double slipAngleRad;
         public double surfaceGrip = 1.0;
@@ -110,10 +112,12 @@ public final class FourWheelSolver {
             out.lateralForceN = bodyFy;
 
             double tireTorque = -fx * c.wheelRadiusM;
-            double brakeSign = Math.abs(in.slipRatio) < 0.002 ? 0.0 : Math.signum(in.slipRatio);
-            double brakeTorque = -brakeSign * Math.max(0.0, c.brakeTorqueNm);
+            double rotationSign = Math.abs(in.wheelAngularVelocityRadps) > 0.05
+                    ? Math.signum(in.wheelAngularVelocityRadps) : Math.signum(c.driveTorqueNm + tireTorque);
+            double brakeTorque = -rotationSign * Math.max(0.0, c.brakeTorqueNm);
+            double wheelInertia = Math.max(0.05, c.wheelInertiaKgM2);
             out.wheelAngularAccelerationRadps2 =
-                    (c.driveTorqueNm + tireTorque + brakeTorque) / 1.2;
+                    (c.driveTorqueNm + tireTorque + brakeTorque) / wheelInertia;
 
             total.forceXNewtons += bodyFx;
             total.forceYNewtons += bodyFy;
