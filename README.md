@@ -27,7 +27,9 @@ Artifacts are written to `build/libs/`.
 - Surface grip scaling, tire steering rotation and yaw-moment aggregation.
 - Baseline engine torque, gearing, braking, rolling resistance, aerodynamic drag and collision impulse.
 - Reflection-only MTS 24.0.0 runtime bridge, registered on Forge's server world-tick event.
-- Runtime bridge identifies real `EntityVehicleF_Physics` instances, reads their public `getMass()` API, and logs their live motion/yaw once per entity.
+- Runtime bridge identifies real `EntityVehicleF_Physics` instances and reads their public `getMass()` API.
+- Read-only MTS contact adapter traverses `groundDeviceCollective.groundedGroundDevices` and snapshots `PartGroundDevice` local position, contact state, angular velocity, dimensions, and motive/lateral friction values.
+- Server diagnostics log the first grounded contact snapshot per vehicle; this is telemetry only and does not yet feed the replacement solver.
 - No MTS classes or vehicle-pack assets are redistributed.
 
 ## Integration boundary
