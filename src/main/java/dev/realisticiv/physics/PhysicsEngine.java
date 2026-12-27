@@ -40,6 +40,45 @@ public final class PhysicsEngine {
         s.yaw += s.yawRate * DT;
     }
 
+
+    /**
+     * Advances the planar chassis using forces from four independently solved
+     * tire contact patches. The caller must refresh wheel contact/slip inputs
+     * from the game world every tick. Suspension normal loads are solved by
+     * FourWheelSolver; vertical chassis motion remains the responsibility of
+     * the game adapter.
+     */
+    public void stepWithWheels(VehicleState s, FourWheelSolver.WheelConfig[] wheels,
+                               FourWheelSolver.WheelInput[] contacts) {
+        s.clampInputs();
+        FourWheelSolver.AxleResult tireForces =
+                FourWheelSolver.solve(wheels, contacts, s.massKg, DT);
+
+        double sin = Math.sin(s.yaw);
+        double cos = Math.cos(s.yaw);
+        double forwardSpeed = s.vx * sin + s.vz * cos;
+        double lateralSpeed = s.vx * cos - s.vz * sin;
+
+        // Apply the tire forces in chassis coordinates, then rotate into world space.
+        double lateralForce = tireForces.forceYNewtons;
+        double longitudinalForce = tireForces.forceXNewtons;
+        double lateralDamping = VehicleState.clamp(-lateralSpeed * s.massKg * 1.8,
+                -tireForces.totalNormalLoadN * 0.15,
+                 tireForces.totalNormalLoadN * 0.15);
+        lateralForce += lateralDamping;
+
+        double worldFx = longitudinalForce * sin + lateralForce * cos;
+        double worldFz = longitudinalForce * cos - lateralForce * sin;
+        s.vx += worldFx / s.massKg * DT;
+        s.vz += worldFz / s.massKg * DT;
+        s.x += s.vx * DT;
+        s.z += s.vz * DT;
+
+        double yawAcceleration = tireForces.yawMomentNm / s.yawInertia;
+        s.yawRate += yawAcceleration * DT;
+        s.yaw += s.yawRate * DT;
+    }
+
     public static double fixedStepSeconds() { return DT; }
 
     public static void resolveNormalImpulse(VehicleState s, double nx, double nz,
