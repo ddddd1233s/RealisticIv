@@ -22,6 +22,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
+    private static final Map<Entity, MtsForceOutputReader.Snapshot> FORCE_OUTPUT =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsForceOutputReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
 
@@ -64,6 +67,23 @@ public final class MtsPhysicsHook {
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS pre-force contact capture failed; original physics is unchanged.", error);
         }
+    }
+
+    /** Captures the engine/propeller accumulator after MTS has calculated it. */
+    public static void afterMtsForces(Object candidate) {
+        if (!(candidate instanceof Entity)) return;
+        Entity vehicle = (Entity) candidate;
+        if (vehicle.world == null || vehicle.world.isRemote) return;
+        try {
+            MtsForceOutputReader.Snapshot output = MtsForceOutputReader.read(vehicle);
+            if (output != null) FORCE_OUTPUT.put(vehicle, output);
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            LOGGER.warn("MTS post-force capture failed; original physics is unchanged.", error);
+        }
+    }
+
+    public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {
+        return FORCE_OUTPUT.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
