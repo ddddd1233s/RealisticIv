@@ -4,9 +4,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * Read-only snapshot of MTS vehicle chassis state at the pre-force boundary.
- * Values intentionally retain MTS-native units until each field's scale and
- * update cadence are proven from the target 24.0.0 bytecode.
+ * Read-only snapshot of MTS chassis state at the pre-force boundary.
+ * Values retain MTS-native units and axis labels; no SI or yaw/pitch/roll
+ * interpretation is imposed without runtime/bytecode verification.
  */
 public final class MtsVehicleKinematicsReader {
     public static final class Snapshot {
@@ -14,27 +14,27 @@ public final class MtsVehicleKinematicsReader {
         public final double currentMass;
         public final double axialVelocity;
         public final double groundVelocity;
-        public final double headingX;
-        public final double headingY;
-        public final double headingZ;
-        public final double angleX;
-        public final double angleY;
-        public final double angleZ;
+        public final double headingX, headingY, headingZ;
+        public final double rotationAngleX, rotationAngleY, rotationAngleZ;
+        public final double orientationAngleX, orientationAngleY, orientationAngleZ;
 
         private Snapshot(double reportedMass, double currentMass,
                          double axialVelocity, double groundVelocity,
                          double headingX, double headingY, double headingZ,
-                         double angleX, double angleY, double angleZ) {
+                         double rotationAngleX, double rotationAngleY, double rotationAngleZ,
+                         double orientationAngleX, double orientationAngleY,
+                         double orientationAngleZ) {
             this.reportedMass = reportedMass;
             this.currentMass = currentMass;
             this.axialVelocity = axialVelocity;
             this.groundVelocity = groundVelocity;
-            this.headingX = headingX;
-            this.headingY = headingY;
-            this.headingZ = headingZ;
-            this.angleX = angleX;
-            this.angleY = angleY;
-            this.angleZ = angleZ;
+            this.headingX = headingX; this.headingY = headingY; this.headingZ = headingZ;
+            this.rotationAngleX = rotationAngleX;
+            this.rotationAngleY = rotationAngleY;
+            this.rotationAngleZ = rotationAngleZ;
+            this.orientationAngleX = orientationAngleX;
+            this.orientationAngleY = orientationAngleY;
+            this.orientationAngleZ = orientationAngleZ;
         }
     }
 
@@ -42,20 +42,21 @@ public final class MtsVehicleKinematicsReader {
 
     public static Snapshot read(Object vehicle) throws ReflectiveOperationException {
         if (vehicle == null) return null;
-        Method getMass = vehicle.getClass().getMethod("getMass");
-        double mass = number(getMass.invoke(vehicle));
-
+        double mass = number(vehicle.getClass().getMethod("getMass").invoke(vehicle));
         Object heading = field(vehicle.getClass(), "headingVector").get(vehicle);
         Object rotation = field(vehicle.getClass(), "rotation").get(vehicle);
-        Object angles = field(rotation.getClass(), "angles").get(rotation);
+        Object orientation = field(vehicle.getClass(), "orientation").get(vehicle);
+        Object rotationAngles = field(rotation.getClass(), "angles").get(rotation);
+        Object orientationAngles = field(orientation.getClass(), "angles").get(orientation);
 
         return new Snapshot(mass,
                 number(field(vehicle.getClass(), "currentMass").get(vehicle)),
                 number(field(vehicle.getClass(), "axialVelocity").get(vehicle)),
                 number(field(vehicle.getClass(), "groundVelocity").get(vehicle)),
-                coordinate(heading, "x"), coordinate(heading, "y"),
-                coordinate(heading, "z"), coordinate(angles, "x"),
-                coordinate(angles, "y"), coordinate(angles, "z"));
+                coordinate(heading, "x"), coordinate(heading, "y"), coordinate(heading, "z"),
+                coordinate(rotationAngles, "x"), coordinate(rotationAngles, "y"),
+                coordinate(rotationAngles, "z"), coordinate(orientationAngles, "x"),
+                coordinate(orientationAngles, "y"), coordinate(orientationAngles, "z"));
     }
 
     private static double coordinate(Object point, String axis)
