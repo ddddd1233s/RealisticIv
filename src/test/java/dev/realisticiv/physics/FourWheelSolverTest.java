@@ -18,7 +18,7 @@ public class FourWheelSolverTest {
         FourWheelSolver.WheelInput[] result = new FourWheelSolver.WheelInput[4];
         for (int i = 0; i < 4; i++) {
             result[i] = new FourWheelSolver.WheelInput();
-            result[i].compressionM = 0.075;
+            result[i].compressionM = 0.0;
         }
         return result;
     }
