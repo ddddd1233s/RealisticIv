@@ -28,8 +28,9 @@ Artifacts are written to `build/libs/`.
 - Baseline engine torque, gearing, braking, rolling resistance, aerodynamic drag and collision impulse.
 - Forge 1.12.2 coremod transformer targets the exact MTS `AEntityVehicleD_Moving.update()` method.
 - It injects a read-only callback immediately before `getForcesAndMotions()`, after MTS has refreshed its ground-device collision state.
-- The callback reads `groundDeviceCollective.groundedGroundDevices` and snapshots each contacting `PartGroundDevice`: local position, angular velocity, dimensions, and motive/lateral friction.
-- A weak-keyed per-vehicle snapshot cache exposes the latest contact data to the next adapter stage.
+- The callback reads `groundDeviceCollective.groundedGroundDevices` and groups contacting `PartGroundDevice` entries through MTS's front-left, front-right, rear-left, and rear-right ground-device boxes.
+- Each stable corner slot contains averaged local position, angular velocity, dimensions, friction values, and contact count.
+- A weak-keyed per-vehicle snapshot cache exposes the latest four-corner data to the next adapter stage.
 - The transformer has a bytecode regression test proving the hook is inserted before the MTS force calculation.
 - No MTS classes or vehicle-pack assets are redistributed.
 
