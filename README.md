@@ -11,7 +11,7 @@ Experimental replacement physics layer for Immersive Vehicles (MTS) 24.0.0 on Mi
 - Immersive Vehicles / MTS 24.0.0 (runtime integration target)
 
 ## Build
-Use JDK 8 and Gradle 4.10.3:
+Use JDK 8 and Gradle 7.3.3 (the CI workflow installs this version):
 
 ```bash
 gradle build
@@ -20,11 +20,11 @@ gradle build
 Artifacts are written to `build/libs/`.
 
 ## Planned physics
-- Fixed-step dynamics (60 Hz)
-- Four-corner spring/damper wheel model
-- Engine torque, gearing, braking, rolling resistance and aerodynamic drag
-- Surface-dependent tire grip and combined slip
-- Yaw response, collision impulses and server-authoritative synchronization
+- Fixed-step baseline dynamics (60 Hz)
+- Four-corner suspension spring/damper loads (`FourWheelSolver`)
+- Per-wheel longitudinal and lateral tire forces with a combined-slip friction circle
+- Surface grip scaling, tire steering rotation and yaw-moment aggregation
+- Baseline engine torque, gearing, braking, rolling resistance, aerodynamic drag and collision impulse
 
 The Forge entry point is kept separate from MTS internals until the exact 24.0.0 API signatures are verified. No MTS classes are redistributed here.
 
