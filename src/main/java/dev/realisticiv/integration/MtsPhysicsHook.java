@@ -62,6 +62,6 @@ public final class MtsPhysicsHook {
 
     public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
         MtsWheelContactReader.CornerContact[] corners = LATEST.get(vehicle);
-        return corners == null ? new MtsWheelContactReader.CornerContact[0] : corners.clone();
+        return corners == null ? MtsWheelContactReader.emptyCorners() : corners.clone();
     }
 }
