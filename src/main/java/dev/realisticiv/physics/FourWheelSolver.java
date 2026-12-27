@@ -84,7 +84,7 @@ public final class FourWheelSolver {
             out.suspensionForceN = Math.max(0.0, spring + damper);
             // Static load is distributed evenly; suspension motion transfers load per corner.
             out.normalLoadN = Math.max(0.0, sprungMassKg * G / 4.0
-                    + out.suspensionForceN - c.springRateNpm * 0.075);
+                    + out.suspensionForceN);
             total.totalNormalLoadN += out.normalLoadN;
 
             double mu = Math.max(0.0, in.surfaceGrip);
