@@ -32,6 +32,7 @@ Artifacts are written to `build/libs/`.
 - Each stable corner slot contains averaged local position, angular velocity, dimensions, friction values, and contact count.
 - MTS 24.0.0 bytecode confirms `getHeight()` is the scaled wheel diameter (the stock angular-speed calculation divides ground speed by `PI * height`); the adapter therefore exposes radius as `height / 2`.
 - MTS `angularVelocity` is accumulated directly into wheel angular position once per vehicle update, so the SI adapter converts the per-tick angular increment to rad/s at the standard 20 TPS rate. Raw MTS values remain available for diagnostics.
+- MTS motive/lateral friction variables are aggregate force inputs in the stock braking/skidding routines (the vehicle sums them across grounded devices); they are not dimensionless tire coefficients. The adapter deliberately does not feed them directly into the solver's `surfaceGrip` parameter.
 - A weak-keyed per-vehicle snapshot cache exposes the latest four-corner data to the next adapter stage.
 - The transformer has a bytecode regression test proving the hook is inserted before the MTS force calculation.
 - No MTS classes or vehicle-pack assets are redistributed.
