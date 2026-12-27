@@ -1,0 +1,48 @@
+name: Inspect Immersive Vehicles 24.0.0 API
+
+on:
+  push:
+    paths:
+      - ".github/workflows/inspect-mts-24.yml"
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Download exact MTS 24.0.0 jar
+        run: |
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/ddddd1233s/ivvs/main/Immersive%20Vehicles-1.12.2-24.0.0.jar" \
+            --output ImmersiveVehicles-1.12.2-24.0.0.jar
+          echo "SHA-256:"
+          sha256sum ImmersiveVehicles-1.12.2-24.0.0.jar
+          test "$(stat -c%s ImmersiveVehicles-1.12.2-24.0.0.jar)" -eq 6902260
+      - name: Inspect metadata and physics API
+        run: |
+          mkdir -p mts-api-report
+          unzip -p ImmersiveVehicles-1.12.2-24.0.0.jar mcmod.info > mts-api-report/mcmod.info || true
+          jar tf ImmersiveVehicles-1.12.2-24.0.0.jar > mts-api-report/class-list.txt
+          for cls in \
+            minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics \
+            minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving \
+            minecrafttransportsimulator.entities.instances.AEntityVehicleE_Powered \
+            minecrafttransportsimulator.entities.instances.PartEngine \
+            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection; do
+            echo "===== $cls =====" | tee -a mts-api-report/public-signatures.txt
+            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
+          done
+          grep -E '^(minecrafttransportsimulator/(entities/instances/(EntityVehicleF_Physics|AEntityVehicleD_Moving|AEntityVehicleE_Powered|PartEngine)|baseclasses/VehicleGroundDeviceCollection)\.class)$' mts-api-report/class-list.txt > mts-api-report/physics-classes.txt || true
+          cat mts-api-report/mcmod.info
+          cat mts-api-report/public-signatures.txt
+      - name: Upload API inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mts-24.0.0-api-inspection
+          path: mts-api-report/
+          if-no-files-found: error
