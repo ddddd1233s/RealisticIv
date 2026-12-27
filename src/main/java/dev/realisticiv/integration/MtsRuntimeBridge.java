@@ -27,6 +27,8 @@ public final class MtsRuntimeBridge {
 
     private final Map<Entity, Boolean> reportedVehicles =
             Collections.synchronizedMap(new WeakHashMap<Entity, Boolean>());
+    private final Map<Entity, Boolean> reportedGroundContacts =
+            Collections.synchronizedMap(new WeakHashMap<Entity, Boolean>());
     private Method massGetter;
     private boolean massLookupAttempted;
 
@@ -41,6 +43,9 @@ public final class MtsRuntimeBridge {
             if (!isMtsVehicle(entity)) {
                 continue;
             }
+            if (entity.ticksExisted % 5 == 0) {
+                reportGroundContactsOnce(entity);
+            }
             reportOnce(entity);
         }
     }
@@ -53,6 +58,31 @@ public final class MtsRuntimeBridge {
         // Weak keys also ensure unloaded entities cannot be retained by this bridge.
         synchronized (reportedVehicles) {
             reportedVehicles.size();
+        }
+    }
+
+    private void reportGroundContactsOnce(Entity entity) {
+        synchronized (reportedGroundContacts) {
+            if (reportedGroundContacts.containsKey(entity)) return;
+        }
+        try {
+            java.util.List<MtsWheelContactReader.Contact> contacts =
+                    MtsWheelContactReader.read(entity);
+            if (contacts.isEmpty()) return;
+            synchronized (reportedGroundContacts) {
+                if (reportedGroundContacts.containsKey(entity)) return;
+                reportedGroundContacts.put(entity, Boolean.TRUE);
+            }
+            LOGGER.info("MTS wheel contact snapshot for vehicle {}: {} grounded devices; "
+                            + "first contact localPos=[{}, {}, {}], omega={} rad/s, "
+                            + "size=[{}, {}], friction=[{}, {}].",
+                    entity.getEntityId(), contacts.size(),
+                    contacts.get(0).x, contacts.get(0).y, contacts.get(0).z,
+                    contacts.get(0).angularVelocity, contacts.get(0).width,
+                    contacts.get(0).height, contacts.get(0).motiveFriction,
+                    contacts.get(0).lateralFriction);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            LOGGER.warn("Could not read MTS 24.0.0 ground-device contacts; physics remains untouched.", ex);
         }
     }
 
