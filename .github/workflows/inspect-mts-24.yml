@@ -33,7 +33,9 @@ jobs:
             minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving \
             minecrafttransportsimulator.entities.instances.AEntityVehicleE_Powered \
             minecrafttransportsimulator.entities.instances.PartEngine \
-            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection; do
+            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection \
+            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox \
+            minecrafttransportsimulator.entities.instances.PartGroundDevice; do
             echo "===== $cls =====" | tee -a mts-api-report/public-signatures.txt
             javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
           done
