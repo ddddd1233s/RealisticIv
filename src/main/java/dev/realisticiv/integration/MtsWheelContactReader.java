@@ -81,6 +81,10 @@ public final class MtsWheelContactReader {
     public static CornerContact[] readCorners(Object vehicle)
             throws ReflectiveOperationException {
         CornerContact[] result = new CornerContact[4];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = new CornerContact(i, 0, Double.NaN, Double.NaN, Double.NaN,
+                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+        }
         if (vehicle == null) return result;
 
         Object collective = findField(vehicle.getClass(), "groundDeviceCollective").get(vehicle);
