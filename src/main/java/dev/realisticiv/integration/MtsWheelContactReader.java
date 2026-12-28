@@ -52,7 +52,7 @@ public final class MtsWheelContactReader {
         public final double motiveFriction;
         public final double lateralFriction;
 
-        private CornerContact(int cornerIndex, int contactCount, double x, double y, double z,
+        CornerContact(int cornerIndex, int contactCount, double x, double y, double z,
                               double angularVelocity, double width, double height,
                               double motiveFriction, double lateralFriction) {
             this.cornerIndex = cornerIndex;
