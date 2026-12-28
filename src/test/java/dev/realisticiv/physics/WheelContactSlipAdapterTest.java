@@ -29,10 +29,10 @@ public class WheelContactSlipAdapterTest {
     @Test
     public void lateralContactMotionProducesSlipAngle() {
         WheelContactSlipAdapter.Result r=WheelContactSlipAdapter.calculate(
-                10,0,0, 0,0,0, 0,0,0,
+                10,0,2, 0,0,0, 0,0,0,
                 1,0,0, 0,0,1,
                 20,0.5);
         assertTrue(r.tireSlip.slipAngleRad>0.0);
-        assertEquals(Math.atan2(0.0,10.0),r.tireSlip.slipAngleRad,1.0e-12);
+        assertEquals(Math.atan2(2.0,10.0),r.tireSlip.slipAngleRad,1.0e-12);
     }
 }
