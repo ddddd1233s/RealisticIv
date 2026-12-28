@@ -1,0 +1,185 @@
+package dev.realisticiv.integration;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Queries the exact MTS 24.0.0 AWrapperWorld block-ray API below eligible
+ * solid ground-box probes. A hit is terrain geometry only; it is not suspension
+ * travel and does not by itself establish tire load.
+ */
+public final class MtsTerrainContactAdapter {
+    private static final String WRAPPER_CLASS =
+            "minecrafttransportsimulator.mcinterface.AWrapperWorld";
+    private static final double DEFAULT_START_OFFSET_M = 0.15;
+    private static final double DEFAULT_RAY_LENGTH_M = 0.65;
+
+    public static final class Contact {
+        public final int cornerIndex;
+        public final boolean valid;
+        public final double blockX, blockY, blockZ;
+        public final double hitX, hitY, hitZ;
+        public final String sideAxis;
+        public final boolean solid, liquid;
+        public final double slipperiness;
+
+        private Contact(int cornerIndex, boolean valid,
+                double blockX, double blockY, double blockZ,
+                double hitX, double hitY, double hitZ, String sideAxis,
+                boolean solid, boolean liquid, double slipperiness) {
+            this.cornerIndex = cornerIndex;
+            this.valid = valid;
+            this.blockX = blockX; this.blockY = blockY; this.blockZ = blockZ;
+            this.hitX = hitX; this.hitY = hitY; this.hitZ = hitZ;
+            this.sideAxis = sideAxis;
+            this.solid = solid; this.liquid = liquid;
+            this.slipperiness = slipperiness;
+        }
+    }
+
+    public static final class Snapshot {
+        public final Contact[] contacts;
+
+        private Snapshot(Contact[] contacts) {
+            this.contacts = contacts.clone();
+        }
+
+        public Contact getContact(int cornerIndex) {
+            return contacts[cornerIndex];
+        }
+    }
+
+    private MtsTerrainContactAdapter() { }
+
+    /** Finds the MTS world wrapper in the vehicle's class hierarchy without linking MTS classes at compile time. */
+    public static Object findWorldWrapper(Object vehicle) throws IllegalAccessException {
+        if (vehicle == null) return null;
+        Class<?> current = vehicle.getClass();
+        while (current != null) {
+            for (Field field : current.getDeclaredFields()) {
+                if (WRAPPER_CLASS.equals(field.getType().getName())) {
+                    field.setAccessible(true);
+                    return field.get(vehicle);
+                }
+            }
+            current = current.getSuperclass();
+        }
+        return null;
+    }
+
+    public static Snapshot query(Object worldWrapper,
+            MtsGroundContactGeometryAdapter.Snapshot probes)
+            throws ReflectiveOperationException {
+        return query(worldWrapper, probes, DEFAULT_START_OFFSET_M, DEFAULT_RAY_LENGTH_M);
+    }
+
+    /**
+     * Casts a short world-down ray from just above each eligible MTS lower probe.
+     * Ray offsets are explicit for tests and vehicle-specific calibration.
+     */
+    public static Snapshot query(Object worldWrapper,
+            MtsGroundContactGeometryAdapter.Snapshot probes,
+            double startOffsetM, double rayLengthM) throws ReflectiveOperationException {
+        if (probes == null) throw new IllegalArgumentException("Ground probes are required");
+        if (!finite(startOffsetM) || startOffsetM < 0.0
+                || !finite(rayLengthM) || rayLengthM <= 0.0) {
+            throw new IllegalArgumentException("Ray offsets must be finite and non-negative/positive");
+        }
+
+        Contact[] contacts = new Contact[4];
+        for (int i = 0; i < contacts.length; i++) contacts[i] = invalid(i);
+        if (worldWrapper == null) return new Snapshot(contacts);
+
+        Method getBlockHit = findMethod(worldWrapper.getClass(), "getBlockHit", 2);
+        Class<?> pointType = getBlockHit.getParameterTypes()[0];
+        Method isBlockLiquid = findMethod(worldWrapper.getClass(), "isBlockLiquid", 1);
+        Method getSlipperiness = findMethod(worldWrapper.getClass(), "getBlockSlipperiness", 1);
+        Method isBlockSolid = findMethod(worldWrapper.getClass(), "isBlockSolid", 2);
+
+        for (int i = 0; i < contacts.length; i++) {
+            MtsGroundContactGeometryAdapter.Probe probe = probes.getProbe(i);
+            if (probe == null || !probe.tireRoadContactCandidate) continue;
+
+            Object start = newPoint(pointType, probe.worldX,
+                    probe.worldY + startOffsetM, probe.worldZ);
+            Object end = newPoint(pointType, probe.worldX,
+                    probe.worldY - rayLengthM, probe.worldZ);
+            Object hit = getBlockHit.invoke(worldWrapper, start, end);
+            if (hit == null) continue;
+
+            Class<?> hitType = hit.getClass();
+            Object blockPosition = hitType.getField("blockPosition").get(hit);
+            Object hitPosition = hitType.getField("hitPosition").get(hit);
+            Object side = hitType.getField("side").get(hit);
+            if (blockPosition == null || hitPosition == null || side == null) continue;
+
+            double bx = coordinate(blockPosition, "x");
+            double by = coordinate(blockPosition, "y");
+            double bz = coordinate(blockPosition, "z");
+            double hx = coordinate(hitPosition, "x");
+            double hy = coordinate(hitPosition, "y");
+            double hz = coordinate(hitPosition, "z");
+            if (!finite(bx) || !finite(by) || !finite(bz)
+                    || !finite(hx) || !finite(hy) || !finite(hz)) continue;
+
+            boolean liquid = (Boolean) isBlockLiquid.invoke(worldWrapper, blockPosition);
+            boolean solid = (Boolean) isBlockSolid.invoke(worldWrapper,
+                    blockPosition, side);
+            double slipperiness = ((Number) getSlipperiness.invoke(
+                    worldWrapper, blockPosition)).doubleValue();
+            if (liquid || !solid || !finite(slipperiness)) continue;
+
+            contacts[i] = new Contact(i, true, bx, by, bz, hx, hy, hz,
+                    side.toString(), true, false, slipperiness);
+        }
+        return new Snapshot(contacts);
+    }
+
+    private static Contact invalid(int index) {
+        return new Contact(index, false,
+                Double.NaN, Double.NaN, Double.NaN,
+                Double.NaN, Double.NaN, Double.NaN, null,
+                false, false, Double.NaN);
+    }
+
+    private static Method findMethod(Class<?> type, String name, int parameterCount)
+            throws NoSuchMethodException {
+        Class<?> current = type;
+        while (current != null) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (method.getName().equals(name)
+                        && method.getParameterTypes().length == parameterCount) {
+                    method.setAccessible(true);
+                    return method;
+                }
+            }
+            current = current.getSuperclass();
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static Object newPoint(Class<?> pointType, double x, double y, double z)
+            throws ReflectiveOperationException {
+        Object point = pointType.getDeclaredConstructor().newInstance();
+        setCoordinate(point, "x", x);
+        setCoordinate(point, "y", y);
+        setCoordinate(point, "z", z);
+        return point;
+    }
+
+    private static void setCoordinate(Object point, String name, double value)
+            throws ReflectiveOperationException {
+        Field field = point.getClass().getField(name);
+        field.set(point, value);
+    }
+
+    private static double coordinate(Object point, String name)
+            throws ReflectiveOperationException {
+        Object value = point.getClass().getField(name).get(point);
+        return value instanceof Number ? ((Number) value).doubleValue() : Double.NaN;
+    }
+
+    private static boolean finite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
+    }
+}
