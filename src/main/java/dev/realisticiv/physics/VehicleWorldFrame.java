@@ -86,6 +86,10 @@ public final class VehicleWorldFrame {
         return new WheelAxes(forward,lateral);
     }
 
+    private static Vector normalize(Vector value) {
+        return normalize(value.x,value.y,value.z);
+    }
+
     private static Vector normalize(double x,double y,double z) {
         double n=Math.sqrt(x*x+y*y+z*z);
         if(!finite(n)||n<1.0e-9)
