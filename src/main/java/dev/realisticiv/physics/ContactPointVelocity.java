@@ -23,17 +23,35 @@ public final class ContactPointVelocity {
         double[] values={vx,vy,vz,wx,wy,wz,rx,ry,rz,fx,fy,fz,lx,ly,lz};
         for(double value:values) if(!finite(value))
             throw new IllegalArgumentException("Contact kinematics inputs must be finite");
+
+        double[] forward=normalize(fx,fy,fz,"Forward");
+        double[] lateral=normalize(lx,ly,lz,"Lateral");
         double x=vx+wy*rz-wz*ry;
         double y=vy+wz*rx-wx*rz;
         double z=vz+wx*ry-wy*rx;
-        double fl=length(fx,fy,fz), ll=length(lx,ly,lz);
-        if(fl<=1.0e-9 || ll<=1.0e-9)
-            throw new IllegalArgumentException("Wheel axes must be non-zero");
-        fx/=fl; fy/=fl; fz/=fl; lx/=ll; ly/=ll; lz/=ll;
-        return new Result(x,y,z,x*fx+y*fy+z*fz,x*lx+y*ly+z*lz);
+        requireFinite(x,"Contact velocity X");
+        requireFinite(y,"Contact velocity Y");
+        requireFinite(z,"Contact velocity Z");
+        double longitudinal=x*forward[0]+y*forward[1]+z*forward[2];
+        double lateralSpeed=x*lateral[0]+y*lateral[1]+z*lateral[2];
+        requireFinite(longitudinal,"Longitudinal contact speed");
+        requireFinite(lateralSpeed,"Lateral contact speed");
+        return new Result(x,y,z,longitudinal,lateralSpeed);
     }
-    private static double length(double x,double y,double z) {
-        return Math.sqrt(x*x+y*y+z*z);
+
+    /** Scale before taking the norm so finite, very large axes can be normalized safely. */
+    private static double[] normalize(double x,double y,double z,String name) {
+        double scale=Math.max(Math.abs(x),Math.max(Math.abs(y),Math.abs(z)));
+        if(scale==0.0) throw new IllegalArgumentException(name+" wheel axis must be non-zero");
+        double sx=x/scale, sy=y/scale, sz=z/scale;
+        double length=Math.sqrt(sx*sx+sy*sy+sz*sz);
+        if(!finite(length)||length==0.0)
+            throw new IllegalArgumentException(name+" wheel axis cannot be normalized");
+        return new double[]{sx/length,sy/length,sz/length};
+    }
+
+    private static void requireFinite(double value,String name) {
+        if(!finite(value)) throw new IllegalArgumentException(name+" must remain finite");
     }
     private static boolean finite(double x) {
         return !Double.isNaN(x)&&!Double.isInfinite(x);
