@@ -195,3 +195,8 @@ Each accepted block-ray hit now exposes a second signed geometric clearance: the
 
 
 The clearance tracker now maintains two independent per-corner time series: world-vertical probe clearance and signed probe clearance projected onto the resolved block-face normal. Each series has its own validity and rate fields and its own history. An ambiguous face normal invalidates only the normal-projected series; it does not discard a valid vertical clearance sample. Both rates retain the same bounded timestep and reseeding rules. These remain geometric diagnostics, not suspension travel or damper velocity.
+
+
+### Terrain telemetry invalidation
+
+Terrain-hit and clearance caches are now invalidated when a pre-force sample cannot be completed, when vehicle geometry or kinematics are unavailable, or when the reflective MTS block-ray query fails. The per-corner clearance histories are explicitly broken at that boundary, so consumers cannot mistake a previous tick's hit for current contact and the next valid sample seeds a fresh rate instead of spanning an unobserved interval. This is still read-only telemetry; it does not alter stock MTS movement or suspension behavior.
