@@ -42,14 +42,6 @@ public class RealisticIVTransformerTest {
         int index = 0;
         for (AbstractInsnNode instruction = update.instructions.getFirst();
              instruction != null; instruction = instruction.getNext(), index++) {
-            if (!(instruction instanceof MethodInsnNode)) continue;
-            String name = ((MethodInsnNode) instruction).name;
-            if ("beforeMtsForces".equals(name)) before = index;
-            if ("getForcesAndMotions".equals(name)) force = index;
-            if ("afterMtsForces".equals(name)) afterForce = index;
-            if ("shouldRunStockGroundOperations".equals(name)) guard = index;
-            if ("performGroundOperations".equals(name)) ground = index;
-            if ("afterMtsGroundOperations".equals(name)) afterGround = index;
             if (instruction instanceof LabelNode) {
                 for (AbstractInsnNode candidate = update.instructions.getFirst();
                      candidate != null; candidate = candidate.getNext()) {
@@ -60,6 +52,14 @@ public class RealisticIVTransformerTest {
                     }
                 }
             }
+            if (!(instruction instanceof MethodInsnNode)) continue;
+            String name = ((MethodInsnNode) instruction).name;
+            if ("beforeMtsForces".equals(name)) before = index;
+            if ("getForcesAndMotions".equals(name)) force = index;
+            if ("afterMtsForces".equals(name)) afterForce = index;
+            if ("shouldRunStockGroundOperations".equals(name)) guard = index;
+            if ("performGroundOperations".equals(name)) ground = index;
+            if ("afterMtsGroundOperations".equals(name)) afterGround = index;
         }
 
         assertTrue("pre-force callback must precede MTS force calculation", before >= 0 && before < force);
