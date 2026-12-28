@@ -89,6 +89,15 @@ public final class MtsPhysicsHook {
     }
 
     /**
+     * Called by the transformer before the stock ground-operation method.
+     * Returns true to execute stock MTS behavior; false only when a registered
+     * replacement successfully handled the complete ground-operation step.
+     */
+    public static boolean shouldRunStockGroundOperations(Object candidate) {
+        return MtsGroundOperationDispatcher.shouldRunStock(candidate);
+    }
+
+    /**
      * Captures chassis state after MTS has applied brakes/skid/steering ground operations,
      * but before moveVehicle() performs the entity movement stage.
      */
