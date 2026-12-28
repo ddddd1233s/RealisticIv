@@ -242,3 +242,8 @@ Before either planar physics step, `VehicleState.clampInputs()` now replaces non
 ## Collision-impulse input validation
 
 The planar collision-normal impulse now sanitizes the vehicle state before applying an impulse, ignores missing/non-finite or zero-length contact normals, and treats non-finite restitution as a fully inelastic fallback. Regression tests cover normalized contact response, invalid normals, zero normals, invalid restitution, and corrupted vehicle state. This protects the numerical boundary only; it does not add collision-shape detection, contact-point torque, or a full rigid-body collision solver.
+
+
+## Contact-point velocity numerical bounds
+
+The rigid-body contact-velocity adapter now normalizes wheel axes with scale-first arithmetic, avoiding overflow when the supplied finite axis components are very large. It also rejects non-finite derived contact velocities or projected longitudinal/lateral speeds instead of returning a result containing infinities or NaNs. Regression tests cover large finite axes, cross-product overflow, projection overflow, and an axis whose true magnitude cannot be represented as a finite double. These checks do not change the rigid-body kinematics model or establish runtime MTS sensor validity.
