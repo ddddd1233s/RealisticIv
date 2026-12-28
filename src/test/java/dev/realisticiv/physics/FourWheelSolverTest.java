@@ -193,7 +193,7 @@ public class FourWheelSolverTest {
     }
 
     @Test
-    public void rejectsOverflowingChassisMomentAndAggregateForce() {
+    public void rejectsOverflowingChassisMomentAndAggregateLoad() {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
         config[0].xM = Double.MAX_VALUE;
@@ -208,8 +208,12 @@ public class FourWheelSolverTest {
 
         config = configs();
         input = contacts();
+        for (int i = 0; i < 4; i++) {
+            config[i].springRateNpm = Double.MAX_VALUE;
+            input[i].compressionM = 0.30;
+        }
         try {
-            FourWheelSolver.solve(config, input, Double.MAX_VALUE / 9.0, 1.0 / 60.0);
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
             fail("Expected an unrepresentable aggregate normal load to be rejected");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("total normal load"));
