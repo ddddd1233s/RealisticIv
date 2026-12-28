@@ -237,3 +237,8 @@ Before either planar physics step, `VehicleState.clampInputs()` now replaces non
 ## Four-wheel chassis integration regression coverage
 
 `PhysicsEngine.stepWithWheels()` now has direct regression coverage for the solver-to-chassis boundary: forward tire force follows the documented world-axis mapping at zero yaw, an off-center tire force produces the expected yaw-moment sign, airborne/no-contact wheels do not add tire acceleration or yaw, and corrupted chassis state is sanitized before integration. These tests verify force-frame wiring and numerical containment; they do not calibrate the tire model or establish live MTS runtime compatibility.
+
+
+## Collision-impulse input validation
+
+The planar collision-normal impulse now sanitizes the vehicle state before applying an impulse, ignores missing/non-finite or zero-length contact normals, and treats non-finite restitution as a fully inelastic fallback. Regression tests cover normalized contact response, invalid normals, zero normals, invalid restitution, and corrupted vehicle state. This protects the numerical boundary only; it does not add collision-shape detection, contact-point torque, or a full rigid-body collision solver.
