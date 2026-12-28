@@ -262,3 +262,8 @@ The independent wheel-spin state now validates the result of rolling initializat
 ## Suspension geometry numerical bounds
 
 Suspension travel now rejects a non-finite raw compression or damper velocity before advancing its sample history, so a failed extreme timestep cannot corrupt the next valid velocity measurement. Virtual mount-to-hub geometry uses scale-safe vector length and a direct orthogonal residual for lateral deviation, avoiding squared-magnitude overflow and cancellation. Invalid or unrepresentable hub displacement breaks history and forces the next valid sample to reseed. These are numerical safeguards for explicitly supplied geometry; they do not create a live MTS suspension sensor.
+
+
+## Collision impulse numerical bounds
+
+Planar collision normals are normalized with scale-first arithmetic, so large finite normal components do not overflow during length calculation. The impulse response is evaluated directly as a velocity change (mass cancels), avoiding an unnecessary intermediate impulse magnitude. Candidate velocities are validated before either component is committed; an unrepresentable response is ignored without partially changing chassis velocity. This remains a planar normal-impulse primitive, not a full rigid-body contact solver.
