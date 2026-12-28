@@ -204,3 +204,16 @@ Terrain-hit and clearance caches are now invalidated when a pre-force sample can
 ### Terrain-normal test fixture correction
 
 The normal-clearance test fixture now places the ray hit at the upper face of the declared block cell (block Y=-2, hit Y=-1). This keeps the fixture's face axis, block coordinates, and signed outward normal geometrically consistent.
+
+
+## Suspension-source audit for MTS 24.0.0
+
+The API-inspection workflow now enumerates and disassembles every class in the exact 24.0.0 JAR whose name contains `suspension`, `spring`, `shock`, `grounddevice`, or `wheel`. The resulting candidate list contains only ground-device, wheel-definition, item, and packet classes; there is no dedicated suspension, spring, or shock implementation class in the JAR.
+
+The inspected `PartGroundDevice` state includes `angularPosition`, `prevAngularPosition`, `angularVelocity`, `groundPosition`, `wheelbasePoint`, `contactThisTick`, `zeroReferencePosition`, and `prevLocalOffset`. The bytecode initializes `wheelbasePoint` from the part definition position and scale, then applies parent-part placement transforms. `zeroReferencePosition` and `prevLocalOffset` are seeded from the initial part state. These fields do not provide a moving wheel-side suspension endpoint or a measured spring length. The wheel animation state is not suspension travel.
+
+`VehicleGroundDeviceBox` continues to expose collision geometry and flags (`solidBox`, `liquidBox`, `contactPoint`, `collisionDepth`, `isGrounded`, and related state). Its contact point is derived from the collision box, and its collision depth is not a general spring displacement. The audit therefore confirms that MTS 24.0.0 does not expose a verified native per-wheel suspension-travel measurement through these ground-device APIs.
+
+**Integration decision:** do not wire terrain clearance, `collisionDepth`, `wheelbasePoint`, or wheel animation into `SuspensionKinematics` as measured suspension length. The existing SI spring/damper primitive remains ready for a real length measurement, but a live sensor requires a new independently defined wheel/hub suspension geometry and a calibrated rest length/travel model (or an external vehicle-pack data source). Until that model exists and is validated in-game, suspension travel and damper velocity remain unavailable to the live MTS bridge.
+
+The expanded inspection report is archived by the `Inspect Immersive Vehicles 24.0.0 API` workflow. It includes the candidate class list, signatures, bytecode, and focused suspension/contact evidence.
