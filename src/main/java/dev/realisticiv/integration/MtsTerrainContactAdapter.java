@@ -20,18 +20,23 @@ public final class MtsTerrainContactAdapter {
         public final double blockX, blockY, blockZ;
         public final double hitX, hitY, hitZ;
         public final String sideAxis;
+        public final boolean normalValid;
+        public final double normalX, normalY, normalZ;
         public final boolean solid, liquid;
         public final double slipperiness;
 
         private Contact(int cornerIndex, boolean valid,
                 double blockX, double blockY, double blockZ,
                 double hitX, double hitY, double hitZ, String sideAxis,
+                boolean normalValid, double normalX, double normalY, double normalZ,
                 boolean solid, boolean liquid, double slipperiness) {
             this.cornerIndex = cornerIndex;
             this.valid = valid;
             this.blockX = blockX; this.blockY = blockY; this.blockZ = blockZ;
             this.hitX = hitX; this.hitY = hitY; this.hitZ = hitZ;
             this.sideAxis = sideAxis;
+            this.normalValid = normalValid;
+            this.normalX = normalX; this.normalY = normalY; this.normalZ = normalZ;
             this.solid = solid; this.liquid = liquid;
             this.slipperiness = slipperiness;
         }
@@ -129,16 +134,44 @@ public final class MtsTerrainContactAdapter {
                     worldWrapper, blockPosition)).doubleValue();
             if (liquid || !solid || !finite(slipperiness)) continue;
 
+            double[] normal = faceNormal(side.toString(), bx, by, bz, hx, hy, hz);
+            boolean normalValid = normal != null;
             contacts[i] = new Contact(i, true, bx, by, bz, hx, hy, hz,
-                    side.toString(), true, false, slipperiness);
+                    side.toString(), normalValid,
+                    normalValid ? normal[0] : Double.NaN,
+                    normalValid ? normal[1] : Double.NaN,
+                    normalValid ? normal[2] : Double.NaN,
+                    true, false, slipperiness);
         }
         return new Snapshot(contacts);
+    }
+
+    /**
+     * Resolves the signed unit normal from the exact hit coordinate and block
+     * cell bounds. Axis alone is unsigned in MTS 24.0.0, so ambiguous faces
+     * are explicitly left without a normal instead of guessing.
+     */
+    private static double[] faceNormal(String axis,
+            double bx, double by, double bz, double hx, double hy, double hz) {
+        final double epsilon = 1.0e-4;
+        if ("X".equals(axis)) {
+            if (Math.abs(hx - bx) <= epsilon) return new double[] {-1, 0, 0};
+            if (Math.abs(hx - (bx + 1.0)) <= epsilon) return new double[] {1, 0, 0};
+        } else if ("Y".equals(axis)) {
+            if (Math.abs(hy - by) <= epsilon) return new double[] {0, -1, 0};
+            if (Math.abs(hy - (by + 1.0)) <= epsilon) return new double[] {0, 1, 0};
+        } else if ("Z".equals(axis)) {
+            if (Math.abs(hz - bz) <= epsilon) return new double[] {0, 0, -1};
+            if (Math.abs(hz - (bz + 1.0)) <= epsilon) return new double[] {0, 0, 1};
+        }
+        return null;
     }
 
     private static Contact invalid(int index) {
         return new Contact(index, false,
                 Double.NaN, Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN, Double.NaN, null,
+                Double.NaN, Double.NaN, Double.NaN, null, false,
+                Double.NaN, Double.NaN, Double.NaN,
                 false, false, Double.NaN);
     }
 
