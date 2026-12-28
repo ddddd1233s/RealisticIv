@@ -38,10 +38,10 @@ jobs:
             minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection \
             minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox \
             minecrafttransportsimulator.baseclasses.Point3D \
-            minecrafttransportsimulator.baseclasses.ComputedVariable \\
-            minecrafttransportsimulator.mcinterface.AWrapperWorld \\
-            minecrafttransportsimulator.baseclasses.BoundingBox \\
-            minecrafttransportsimulator.baseclasses.RotationMatrix \\
+            minecrafttransportsimulator.baseclasses.ComputedVariable \
+            minecrafttransportsimulator.mcinterface.AWrapperWorld \
+            minecrafttransportsimulator.baseclasses.BoundingBox \
+            minecrafttransportsimulator.baseclasses.RotationMatrix \
             minecrafttransportsimulator.baseclasses.AxisAlignedBB; do
             echo "===== $cls =====" | tee -a mts-api-report/public-signatures.txt
             javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
