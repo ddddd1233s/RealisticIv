@@ -66,6 +66,9 @@ public final class MtsPhysicsHook {
         try {
             MtsWheelContactReader.CornerContact[] corners =
                     MtsWheelContactReader.readCorners(vehicle);
+            MtsGroundContactReader.CornerContact[] groundContacts =
+                    MtsGroundContactReader.read(vehicle);
+            GROUND_CONTACTS.put(vehicle, groundContacts);
             LATEST.put(vehicle, corners);
             SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(corners));
             MtsVehicleKinematicsReader.Snapshot kinematics =
