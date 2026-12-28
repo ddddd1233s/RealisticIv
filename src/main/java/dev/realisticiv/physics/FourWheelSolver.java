@@ -41,6 +41,17 @@ public final class FourWheelSolver {
         public double slipAngleRad;
         public double surfaceGrip = 1.0;
         public boolean inContact = true;
+
+        /** Copies measured SI suspension travel into the solver input. */
+        public void applySuspensionKinematics(SuspensionKinematics.Result suspension) {
+            if (suspension == null || !suspension.valid
+                    || !Double.isFinite(suspension.compressionM)
+                    || !Double.isFinite(suspension.compressionVelocityMps)) {
+                throw new IllegalArgumentException("A valid measured suspension result is required");
+            }
+            compressionM = suspension.compressionM;
+            compressionVelocityMps = suspension.compressionVelocityMps;
+        }
     }
 
     public static final class WheelResult {
