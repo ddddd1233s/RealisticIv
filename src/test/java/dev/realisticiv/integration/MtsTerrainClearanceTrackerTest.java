@@ -38,6 +38,10 @@ public class MtsTerrainClearanceTrackerTest {
     }
 
     private static MtsGroundContactGeometryAdapter.Snapshot probes() {
+        return probes(0.0);
+    }
+
+    private static MtsGroundContactGeometryAdapter.Snapshot probes(double originY) {
         MtsGroundContactReader.CornerContact[] contacts = MtsGroundContactReader.emptyCorners();
         contacts[0] = MtsGroundContactReader.fromValues(
                 0, 0.5, -0.5, 1.0, true, false, false, true,
@@ -46,7 +50,7 @@ public class MtsTerrainClearanceTrackerTest {
                 new MtsVehicleKinematicsReader.Snapshot(
                         1000, 1000, 0, 0, 0, 0, 1, 1, 0, 0,
                         0, 0, 0, 0, 0, 0, 0, 0, 0);
-        return MtsGroundContactGeometryAdapter.adapt(0, 0, 0, kinematics, contacts);
+        return MtsGroundContactGeometryAdapter.adapt(0, originY, 0, kinematics, contacts);
     }
 
     private static MtsTerrainContactAdapter.Snapshot terrain(World world)
@@ -116,15 +120,17 @@ public class MtsTerrainClearanceTrackerTest {
     public void computesIndependentNormalClearanceRate() throws Exception {
         World world = new World();
         MtsTerrainClearanceTracker tracker = new MtsTerrainClearanceTracker();
-        world.hitY = -0.7;
+        world.hitY = -1.0; // top face of block at Y=-1
         MtsTerrainClearanceTracker.Corner first =
-                tracker.update(terrain(world), 4.0).getCorner(0);
+                tracker.update(MtsTerrainContactAdapter.query(world, probes()), 4.0)
+                        .getCorner(0);
         assertTrue(first.normalDistanceValid);
         assertFalse(first.normalRateValid);
         assertEquals(0.5, first.normalDistanceM, 1e-12);
-        world.hitY = -0.8;
+
         MtsTerrainClearanceTracker.Corner second =
-                tracker.update(terrain(world), 4.1).getCorner(0);
+                tracker.update(MtsTerrainContactAdapter.query(world, probes(0.1)), 4.1)
+                        .getCorner(0);
         assertTrue(second.normalRateValid);
         assertEquals(0.1, second.normalSampleDtSeconds, 1e-9);
         assertEquals(1.0, second.normalRateMps, 1e-9);
@@ -134,7 +140,7 @@ public class MtsTerrainClearanceTrackerTest {
     public void ambiguousNormalBreaksOnlyNormalHistory() throws Exception {
         World world = new World();
         MtsTerrainClearanceTracker tracker = new MtsTerrainClearanceTracker();
-        world.hitY = -0.7;
+        world.hitY = -1.0;
         tracker.update(terrain(world), 5.0);
         world.hitY = -1.5;
         MtsTerrainClearanceTracker.Corner ambiguous =
@@ -143,7 +149,7 @@ public class MtsTerrainClearanceTrackerTest {
         assertTrue(ambiguous.rateValid);
         assertFalse(ambiguous.normalDistanceValid);
         assertFalse(ambiguous.normalRateValid);
-        world.hitY = -1.6;
+        world.hitY = -1.0;
         MtsTerrainClearanceTracker.Corner reseeded =
                 tracker.update(terrain(world), 5.2).getCorner(0);
         assertTrue(reseeded.rateValid);
