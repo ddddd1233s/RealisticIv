@@ -168,6 +168,7 @@ public final class MtsPhysicsHook {
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException error) {
+            invalidateTerrainTelemetry(vehicle);
             LOGGER.warn("MTS pre-force contact capture failed; original physics is unchanged.", error);
         }
     }
