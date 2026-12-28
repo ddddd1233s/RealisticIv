@@ -90,6 +90,31 @@ public class FourWheelSolverTest {
         assertTrue(Double.isFinite(result.yawMomentNm));
     }
 
+    @Test
+    public void measuredSuspensionTravelFeedsSpringAndDamperLoad() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        SuspensionKinematics suspension = new SuspensionKinematics();
+        suspension.update(0.60, 0.56, 0.20, 0.10, 0.02);
+        SuspensionKinematics.Result measured =
+                suspension.update(0.60, 0.52, 0.20, 0.10, 0.02);
+        for (FourWheelSolver.WheelInput wheel : input) {
+            wheel.applySuspensionKinematics(measured);
+        }
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1200.0, 1.0 / 60.0);
+        double expectedSpring = config[0].springRateNpm * 0.08;
+        double expectedDamper = config[0].damperRateNspm * 2.0;
+        assertEquals(1200.0 * 9.80665 / 4.0 + expectedSpring + expectedDamper,
+                result.wheels[0].normalLoadN, 1.0e-6);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void solverInputRejectsMissingSuspensionMeasurement() {
+        new FourWheelSolver.WheelInput().applySuspensionKinematics(null);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsWrongWheelCount() {
         FourWheelSolver.solve(new FourWheelSolver.WheelConfig[2],
