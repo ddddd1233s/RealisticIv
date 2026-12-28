@@ -53,7 +53,7 @@ public class MtsWheelSpeedMismatchTelemetryTest {
                 MtsVehicleKinematicsReader.read(vehicle));
         MtsWheelContactReader.CornerContact[] corners = MtsWheelContactReader.emptyCorners();
         corners[0] = new MtsWheelContactReader.CornerContact(
-                0, 1, 0, 0, 0, 0.5, 0.3, 0.8, 0, 0);
+                0, 1, 0, 0, 0, 1.25, 0.3, 0.8, 0, 0);
         MtsWheelSolverInputAdapter.AdaptedWheels wheels =
                 MtsWheelSolverInputAdapter.adapt(corners);
         MtsWheelSpeedMismatchTelemetry result =
