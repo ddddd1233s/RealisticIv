@@ -75,9 +75,9 @@ public final class FourWheelSolver {
 
     /**
      * Solves four independent contact patches and combines their forces/moments.
-     * Wheel order is caller-defined; each config carries its own position/steer.
-     * Non-finite per-wheel telemetry/configuration is neutralized to avoid NaN
-     * propagation through the combined vehicle force and moment result.
+     * Non-finite telemetry/configuration is neutralized as before. Finite inputs
+     * whose derived physical values overflow double precision are rejected,
+     * rather than returning a partially valid or non-finite result.
      */
     public static AxleResult solve(WheelConfig[] configs, WheelInput[] inputs,
                                    double sprungMassKg, double dtSeconds) {
@@ -99,58 +99,70 @@ public final class FourWheelSolver {
             double compression = clamp(finiteOrZero(in.compressionM),
                     -Math.max(0.0, finiteOrZero(c.maxDroopM)),
                      Math.max(0.0, finiteOrZero(c.maxCompressionM)));
-            double spring = Math.max(0.0, finiteOrZero(c.springRateNpm))
-                    * Math.max(0.0, compression);
+            double spring = checked(Math.max(0.0, finiteOrZero(c.springRateNpm))
+                    * Math.max(0.0, compression), "spring force");
             double compressionVelocity = finiteOrZero(in.compressionVelocityMps);
-            double damper = Math.max(0.0, finiteOrZero(c.damperRateNspm))
-                    * compressionVelocity;
-            out.suspensionForceN = Math.max(0.0, spring + damper);
-            // Static load is distributed evenly; suspension motion transfers load per corner.
-            out.normalLoadN = Math.max(0.0, sprungMassKg * G / 4.0
-                    + out.suspensionForceN);
-            total.totalNormalLoadN += out.normalLoadN;
+            double damper = checked(Math.max(0.0, finiteOrZero(c.damperRateNspm))
+                    * compressionVelocity, "damper force");
+            out.suspensionForceN = Math.max(0.0, checked(spring + damper, "suspension force"));
+            double staticLoad = checked(sprungMassKg * G / 4.0, "static wheel load");
+            out.normalLoadN = Math.max(0.0, checked(staticLoad + out.suspensionForceN,
+                    "wheel normal load"));
+            total.totalNormalLoadN = checked(total.totalNormalLoadN + out.normalLoadN,
+                    "total normal load");
 
             double mu = Math.max(0.0, finiteOrZero(in.surfaceGrip));
-            double fx = Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN))
-                    * finiteOrZero(in.slipRatio);
-            double fy = -Math.max(0.0, finiteOrZero(c.corneringStiffnessN))
-                    * Math.tan(clamp(finiteOrZero(in.slipAngleRad), -1.35, 1.35));
+            double fx = checked(Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN))
+                    * finiteOrZero(in.slipRatio), "longitudinal tire force");
+            double fy = checked(-Math.max(0.0, finiteOrZero(c.corneringStiffnessN))
+                    * Math.tan(clamp(finiteOrZero(in.slipAngleRad), -1.35, 1.35)),
+                    "lateral tire force");
 
-            // Apply the combined-slip friction circle in tire coordinates. Scaling
-            // also keeps wheel reaction torque consistent with transmitted tire force.
-            double limit = mu * out.normalLoadN;
-            double magnitude = Math.sqrt(fx * fx + fy * fy);
+            // hypot avoids premature square overflow; an unrepresentable magnitude is rejected.
+            double limit = checked(mu * out.normalLoadN, "friction limit");
+            double magnitude = checked(Math.hypot(fx, fy), "combined tire-force magnitude");
             if (magnitude > limit && magnitude > EPSILON) {
                 double scale = limit / magnitude;
-                fx *= scale;
-                fy *= scale;
+                fx = checked(fx * scale, "limited longitudinal tire force");
+                fy = checked(fy * scale, "limited lateral tire force");
             }
 
-            // Rotate the limited tire forces from wheel frame into chassis frame.
             double steerAngle = finiteOrZero(c.steerAngleRad);
             double cs = Math.cos(steerAngle);
             double sn = Math.sin(steerAngle);
-            double bodyFx = fx * cs - fy * sn;
-            double bodyFy = fx * sn + fy * cs;
+            double bodyFx = checked(fx * cs - fy * sn, "chassis longitudinal force");
+            double bodyFy = checked(fx * sn + fy * cs, "chassis lateral force");
             out.longitudinalForceN = bodyFx;
             out.lateralForceN = bodyFy;
 
             double wheelRadius = Math.max(0.05, finiteOrZero(c.wheelRadiusM));
-            double tireTorque = -fx * wheelRadius;
+            double tireTorque = checked(-fx * wheelRadius, "tire reaction torque");
             double wheelSpeed = finiteOrZero(in.wheelAngularVelocityRadps);
             double driveTorque = finiteOrZero(c.driveTorqueNm);
             double rotationSign = Math.abs(wheelSpeed) > 0.05
-                    ? Math.signum(wheelSpeed) : Math.signum(driveTorque + tireTorque);
-            double brakeTorque = -rotationSign * Math.max(0.0, finiteOrZero(c.brakeTorqueNm));
+                    ? Math.signum(wheelSpeed) : Math.signum(checked(driveTorque + tireTorque,
+                    "rotation direction torque"));
+            double brakeTorque = checked(-rotationSign
+                    * Math.max(0.0, finiteOrZero(c.brakeTorqueNm)), "brake torque");
             double wheelInertia = Math.max(0.05, finiteOrZero(c.wheelInertiaKgM2));
-            out.wheelAngularAccelerationRadps2 =
-                    (driveTorque + tireTorque + brakeTorque) / wheelInertia;
+            out.wheelAngularAccelerationRadps2 = checked(
+                    checked(driveTorque + tireTorque + brakeTorque, "net wheel torque")
+                            / wheelInertia, "wheel angular acceleration");
 
-            total.forceXNewtons += bodyFx;
-            total.forceYNewtons += bodyFy;
-            total.yawMomentNm += finiteOrZero(c.xM) * bodyFy - finiteOrZero(c.yM) * bodyFx;
+            total.forceXNewtons = checked(total.forceXNewtons + bodyFx, "total longitudinal force");
+            total.forceYNewtons = checked(total.forceYNewtons + bodyFy, "total lateral force");
+            double yawContribution = checked(finiteOrZero(c.xM) * bodyFy
+                    - finiteOrZero(c.yM) * bodyFx, "wheel yaw moment");
+            total.yawMomentNm = checked(total.yawMomentNm + yawContribution, "total yaw moment");
         }
         return total;
+    }
+
+    private static double checked(double value, String quantity) {
+        if (!finite(value)) {
+            throw new IllegalArgumentException("Unrepresentable " + quantity);
+        }
+        return value;
     }
 
     private static boolean finite(double value) {
