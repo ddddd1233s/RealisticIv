@@ -120,6 +120,8 @@ public final class MtsPhysicsHook {
                         }
                     }
                 } else {
+                    VEHICLE_GEOMETRY.remove(vehicle);
+                    GROUND_CONTACT_GEOMETRY.remove(vehicle);
                     invalidateTerrainTelemetry(vehicle);
                 }
                 MtsChassisVelocityAdapter.Velocity velocity =
