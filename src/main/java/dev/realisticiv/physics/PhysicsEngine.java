@@ -7,39 +7,67 @@ public final class PhysicsEngine {
     private static final double DT = 1.0 / 60.0;
     private static final double AIR_DENSITY = 1.225;
 
-    public void step(VehicleState s) {
-        s.clampInputs();
-        double sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
-        double forward = s.vx * sin + s.vz * cos;
-        double lateral = s.vx * cos - s.vz * sin;
+    /**
+     * Advances a sanitized working copy and publishes it only after the whole
+     * step has produced finite state. A failed step leaves the caller's state
+     * (including its unsanitized inputs) untouched.
+     */
+    public void step(VehicleState state) {
+        requireState(state);
+        VehicleState next = copyOf(state);
+        next.clampInputs();
 
-        double drive = s.engineTorqueNm * s.gearRatio * s.finalDrive
-                / s.wheelRadius * s.throttle;
-        double brake = s.brake * s.maxBrakeForceN;
-        double rolling = s.rollingResistance * s.massKg * 9.80665;
-        double aero = 0.5 * AIR_DENSITY * s.dragCoefficient * s.frontalArea
-                * forward * Math.abs(forward);
-        double maxGrip = s.surface.grip * s.massKg * 9.80665;
-        double longitudinal = VehicleState.clamp(drive
-                - Math.signum(forward) * (brake + rolling) - aero, -maxGrip, maxGrip);
+        double sin = checked(Math.sin(next.yaw), "yaw sine");
+        double cos = checked(Math.cos(next.yaw), "yaw cosine");
+        double forward = checked(next.vx * sin + next.vz * cos, "forward speed");
+        double lateral = checked(next.vx * cos - next.vz * sin, "lateral speed");
 
-        double steer = s.steering * s.maxSteerRadians;
+        double drive = checked(next.engineTorqueNm * next.gearRatio, "geared engine torque");
+        drive = checked(drive * next.finalDrive, "final drive torque");
+        drive = checked(drive / next.wheelRadius, "drive force");
+        drive = checked(drive * next.throttle, "throttle force");
+        double brake = checked(next.brake * next.maxBrakeForceN, "brake force");
+        double rolling = checked(next.rollingResistance * next.massKg, "rolling resistance");
+        rolling = checked(rolling * 9.80665, "rolling resistance force");
+        double aero = checked(0.5 * AIR_DENSITY * next.dragCoefficient,
+                "aerodynamic coefficient");
+        aero = checked(aero * next.frontalArea, "aerodynamic area");
+        aero = checked(aero * forward, "aerodynamic speed");
+        aero = checked(aero * Math.abs(forward), "aerodynamic force");
+        double maxGrip = checked(next.surface.grip * next.massKg, "maximum grip");
+        maxGrip = checked(maxGrip * 9.80665, "maximum grip force");
+        double longitudinal = checked(drive
+                - Math.signum(forward) * (brake + rolling) - aero, "longitudinal force");
+        longitudinal = VehicleState.clamp(longitudinal, -maxGrip, maxGrip);
+
+        double steer = checked(next.steering * next.maxSteerRadians, "steering angle");
         double desiredYawRate = Math.abs(forward) < 0.05 ? 0
-                : Math.signum(forward) * Math.abs(forward) / s.wheelBase * Math.tan(steer);
-        double yawAccel = VehicleState.clamp((desiredYawRate - s.yawRate) * 4.0,
-                -maxGrip * s.wheelBase / (2 * s.yawInertia),
-                 maxGrip * s.wheelBase / (2 * s.yawInertia));
-        double lateralAccel = VehicleState.clamp(-lateral * 5.0,
-                -maxGrip / s.massKg, maxGrip / s.massKg);
+                : checked(Math.signum(forward) * Math.abs(forward) / next.wheelBase
+                * Math.tan(steer), "desired yaw rate");
+        double yawLimit = checked(maxGrip * next.wheelBase, "yaw acceleration limit");
+        yawLimit = checked(yawLimit / (2 * next.yawInertia), "yaw acceleration limit");
+        double yawAccel = checked((desiredYawRate - next.yawRate) * 4.0,
+                "yaw acceleration");
+        yawAccel = VehicleState.clamp(yawAccel, -yawLimit, yawLimit);
+        double lateralAccel = checked(-lateral * 5.0, "lateral acceleration");
+        lateralAccel = VehicleState.clamp(lateralAccel, -maxGrip / next.massKg,
+                maxGrip / next.massKg);
 
-        s.vx += (longitudinal * sin + lateralAccel * cos) / s.massKg * DT;
-        s.vz += (longitudinal * cos - lateralAccel * sin) / s.massKg * DT;
-        s.x += s.vx * DT;
-        s.z += s.vz * DT;
-        s.yawRate += yawAccel * DT;
-        s.yaw += s.yawRate * DT;
+        double dvx = checked((longitudinal * sin + lateralAccel * cos)
+                / next.massKg * DT, "world X velocity delta");
+        double dvz = checked((longitudinal * cos - lateralAccel * sin)
+                / next.massKg * DT, "world Z velocity delta");
+        next.vx = checked(next.vx + dvx, "world X velocity");
+        next.vz = checked(next.vz + dvz, "world Z velocity");
+        next.x = checked(next.x + checked(next.vx * DT, "world X displacement"),
+                "world X position");
+        next.z = checked(next.z + checked(next.vz * DT, "world Z displacement"),
+                "world Z position");
+        next.yawRate = checked(next.yawRate + checked(yawAccel * DT,
+                "yaw-rate delta"), "yaw rate");
+        next.yaw = checked(next.yaw + checked(next.yawRate * DT, "yaw delta"), "yaw");
+        commit(state, next);
     }
-
 
     /**
      * Advances the planar chassis using forces from four independently solved
@@ -48,35 +76,89 @@ public final class PhysicsEngine {
      * FourWheelSolver; vertical chassis motion remains the responsibility of
      * the game adapter.
      */
-    public void stepWithWheels(VehicleState s, FourWheelSolver.WheelConfig[] wheels,
+    public void stepWithWheels(VehicleState state, FourWheelSolver.WheelConfig[] wheels,
                                FourWheelSolver.WheelInput[] contacts) {
-        s.clampInputs();
+        requireState(state);
+        VehicleState next = copyOf(state);
+        next.clampInputs();
         FourWheelSolver.AxleResult tireForces =
-                FourWheelSolver.solve(wheels, contacts, s.massKg, DT);
+                FourWheelSolver.solve(wheels, contacts, next.massKg, DT);
 
-        double sin = Math.sin(s.yaw);
-        double cos = Math.cos(s.yaw);
-        double forwardSpeed = s.vx * sin + s.vz * cos;
-        double lateralSpeed = s.vx * cos - s.vz * sin;
+        double sin = checked(Math.sin(next.yaw), "yaw sine");
+        double cos = checked(Math.cos(next.yaw), "yaw cosine");
+        double forwardSpeed = checked(next.vx * sin + next.vz * cos, "forward speed");
+        double lateralSpeed = checked(next.vx * cos - next.vz * sin, "lateral speed");
 
-        // Apply the tire forces in chassis coordinates, then rotate into world space.
-        double lateralForce = tireForces.forceYNewtons;
-        double longitudinalForce = tireForces.forceXNewtons;
-        double lateralDamping = VehicleState.clamp(-lateralSpeed * s.massKg * 1.8,
-                -tireForces.totalNormalLoadN * 0.15,
-                 tireForces.totalNormalLoadN * 0.15);
-        lateralForce += lateralDamping;
+        double lateralForce = checked(tireForces.forceYNewtons, "tire lateral force");
+        double longitudinalForce = checked(tireForces.forceXNewtons, "tire longitudinal force");
+        double lateralDamping = checked(-lateralSpeed * next.massKg * 1.8,
+                "lateral damping");
+        double dampingLimit = checked(tireForces.totalNormalLoadN * 0.15,
+                "lateral damping limit");
+        lateralDamping = VehicleState.clamp(lateralDamping, -dampingLimit, dampingLimit);
+        lateralForce = checked(lateralForce + lateralDamping, "combined lateral force");
 
-        double worldFx = longitudinalForce * sin + lateralForce * cos;
-        double worldFz = longitudinalForce * cos - lateralForce * sin;
-        s.vx += worldFx / s.massKg * DT;
-        s.vz += worldFz / s.massKg * DT;
-        s.x += s.vx * DT;
-        s.z += s.vz * DT;
+        double worldFx = checked(longitudinalForce * sin + lateralForce * cos,
+                "world X force");
+        double worldFz = checked(longitudinalForce * cos - lateralForce * sin,
+                "world Z force");
+        double dvx = checked(worldFx / next.massKg * DT, "world X velocity delta");
+        double dvz = checked(worldFz / next.massKg * DT, "world Z velocity delta");
+        next.vx = checked(next.vx + dvx, "world X velocity");
+        next.vz = checked(next.vz + dvz, "world Z velocity");
+        next.x = checked(next.x + checked(next.vx * DT, "world X displacement"),
+                "world X position");
+        next.z = checked(next.z + checked(next.vz * DT, "world Z displacement"),
+                "world Z position");
 
-        double yawAcceleration = tireForces.yawMomentNm / s.yawInertia;
-        s.yawRate += yawAcceleration * DT;
-        s.yaw += s.yawRate * DT;
+        double yawAcceleration = checked(tireForces.yawMomentNm / next.yawInertia,
+                "yaw acceleration");
+        next.yawRate = checked(next.yawRate + checked(yawAcceleration * DT,
+                "yaw-rate delta"), "yaw rate");
+        next.yaw = checked(next.yaw + checked(next.yawRate * DT, "yaw delta"), "yaw");
+        // forwardSpeed is intentionally evaluated and checked above as part
+        // of the same pre-step kinematics validation boundary.
+        if (!Double.isFinite(forwardSpeed)) throw new IllegalArgumentException("Invalid forward speed");
+        commit(state, next);
+    }
+
+    private static void requireState(VehicleState state) {
+        if (state == null) throw new IllegalArgumentException("Vehicle state is required");
+    }
+
+    private static double checked(double value, String quantity) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("Non-finite " + quantity + " during physics step");
+        }
+        return value;
+    }
+
+    private static VehicleState copyOf(VehicleState source) {
+        VehicleState copy = new VehicleState();
+        copy.x = source.x; copy.z = source.z; copy.vx = source.vx; copy.vz = source.vz;
+        copy.yaw = source.yaw; copy.yawRate = source.yawRate;
+        copy.throttle = source.throttle; copy.brake = source.brake; copy.steering = source.steering;
+        copy.massKg = source.massKg; copy.yawInertia = source.yawInertia;
+        copy.engineTorqueNm = source.engineTorqueNm; copy.gearRatio = source.gearRatio;
+        copy.finalDrive = source.finalDrive; copy.wheelRadius = source.wheelRadius;
+        copy.dragCoefficient = source.dragCoefficient; copy.frontalArea = source.frontalArea;
+        copy.rollingResistance = source.rollingResistance; copy.maxSteerRadians = source.maxSteerRadians;
+        copy.wheelBase = source.wheelBase; copy.maxBrakeForceN = source.maxBrakeForceN;
+        copy.surface = source.surface;
+        return copy;
+    }
+
+    private static void commit(VehicleState target, VehicleState source) {
+        target.x = source.x; target.z = source.z; target.vx = source.vx; target.vz = source.vz;
+        target.yaw = source.yaw; target.yawRate = source.yawRate;
+        target.throttle = source.throttle; target.brake = source.brake; target.steering = source.steering;
+        target.massKg = source.massKg; target.yawInertia = source.yawInertia;
+        target.engineTorqueNm = source.engineTorqueNm; target.gearRatio = source.gearRatio;
+        target.finalDrive = source.finalDrive; target.wheelRadius = source.wheelRadius;
+        target.dragCoefficient = source.dragCoefficient; target.frontalArea = source.frontalArea;
+        target.rollingResistance = source.rollingResistance; target.maxSteerRadians = source.maxSteerRadians;
+        target.wheelBase = source.wheelBase; target.maxBrakeForceN = source.maxBrakeForceN;
+        target.surface = source.surface;
     }
 
     public static double fixedStepSeconds() { return DT; }
