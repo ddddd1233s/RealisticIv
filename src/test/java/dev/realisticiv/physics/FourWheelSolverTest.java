@@ -91,6 +91,36 @@ public class FourWheelSolverTest {
     }
 
     @Test
+    public void nonFiniteWheelConfigurationDoesNotPoisonForcesOrMoments() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].steerAngleRad = Double.NaN;
+        config[0].longitudinalStiffnessN = Double.NaN;
+        config[0].corneringStiffnessN = Double.POSITIVE_INFINITY;
+        config[0].springRateNpm = Double.NaN;
+        config[0].damperRateNspm = Double.POSITIVE_INFINITY;
+        config[0].brakeTorqueNm = Double.NaN;
+        input[0].slipRatio = 0.5;
+        input[0].slipAngleRad = 0.2;
+        input[0].compressionM = 0.1;
+        input[0].compressionVelocityMps = 0.5;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        assertTrue(Double.isFinite(result.forceXNewtons));
+        assertTrue(Double.isFinite(result.forceYNewtons));
+        assertTrue(Double.isFinite(result.yawMomentNm));
+        assertTrue(Double.isFinite(result.totalNormalLoadN));
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            assertTrue(Double.isFinite(wheel.normalLoadN));
+            assertTrue(Double.isFinite(wheel.longitudinalForceN));
+            assertTrue(Double.isFinite(wheel.lateralForceN));
+            assertTrue(Double.isFinite(wheel.suspensionForceN));
+            assertTrue(Double.isFinite(wheel.wheelAngularAccelerationRadps2));
+        }
+    }
+
+    @Test
     public void measuredSuspensionTravelFeedsSpringAndDamperLoad() {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
