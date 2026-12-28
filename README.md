@@ -252,3 +252,8 @@ The rigid-body contact-velocity adapter now normalizes wheel axes with scale-fir
 ## Tire-slip numerical bounds
 
 Tire-slip kinematics now rejects overflow in the derived wheel circumferential speed and verifies finite slip outputs. Longitudinal slip ratio is evaluated as the difference of individually normalized speeds, avoiding an intermediate subtraction overflow for finite, opposite-sign extreme speeds. Slip-angle calculation continues to use `atan2`, which remains well-defined for very large finite lateral speed. Tests cover each boundary. This is numerical hardening, not a change to tire-force calibration or a claim that upstream wheel-spin/contact measurements are available in live MTS.
+
+
+## Wheel-spin integration numerical bounds
+
+The independent wheel-spin state now validates the result of rolling initialization and every intermediate integration quantity: combined non-brake torque, net torque, angular acceleration, per-step angular-velocity change, and next angular velocity. A rejected overflow leaves the previous wheel state unchanged; the state is committed only after the candidate step is fully validated. Regression tests cover seed division overflow and overflow at each integration boundary, including the no-partial-mutation guarantee. This is numerical fault containment and does not establish calibrated drive/brake torque inputs or activate wheel spin in the live MTS path.
