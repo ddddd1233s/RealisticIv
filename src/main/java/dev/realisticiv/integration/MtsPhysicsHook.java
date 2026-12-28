@@ -33,6 +33,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsBasisAngularVelocityEstimator.Result> BASIS_ANGULAR_VELOCITY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsBasisAngularVelocityEstimator.Result>());
+    private static final Map<Entity, MtsVehicleGeometryAdapter.Snapshot> VEHICLE_GEOMETRY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsVehicleGeometryAdapter.Snapshot>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -63,6 +66,10 @@ public final class MtsPhysicsHook {
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) {
                 KINEMATICS.put(vehicle, kinematics);
+                double[][] wheelbasePoints = MtsWheelContactReader.readCornerWheelbasePoints(vehicle);
+                MtsVehicleGeometryAdapter.Snapshot geometry =
+                        MtsVehicleGeometryAdapter.read(vehicle, kinematics, wheelbasePoints);
+                if (geometry != null) VEHICLE_GEOMETRY.put(vehicle, geometry);
                 MtsChassisVelocityAdapter.Velocity velocity =
                         MtsChassisVelocityAdapter.adapt(kinematics);
                 CHASSIS_VELOCITY.put(vehicle, velocity);
@@ -151,6 +158,11 @@ public final class MtsPhysicsHook {
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS post-ground telemetry capture failed; original physics is unchanged.", error);
         }
+    }
+
+    /** Latest world-space wheel reference geometry; not tire contact-patch geometry. */
+    public static MtsVehicleGeometryAdapter.Snapshot getLatestVehicleGeometry(Entity vehicle) {
+        return VEHICLE_GEOMETRY.get(vehicle);
     }
 
     public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {

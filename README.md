@@ -119,3 +119,12 @@ These are tested physics primitives, not yet live MTS integration. The current M
 ## MTS world angular-velocity telemetry
 
 `MtsBasisAngularVelocityEstimator` derives a world-space angular-velocity vector from consecutive `headingVector`/`sideVector` basis snapshots. It reconstructs the third basis axis as `heading × side`, validates the frame, computes the relative rotation matrix, and converts its axis-angle to rad/s using world tick time (20 TPS). `MtsPhysicsHook` now maintains one estimator per server-side vehicle and exposes `getLatestBasisAngularVelocity`. The first sample, invalid basis, and unreasonable time gaps deliberately produce an invalid result rather than fabricated zero angular velocity. This is read-only telemetry; it does not yet feed tire forces or replace MTS ground operations. Runtime validation is still required to confirm that the MTS heading/side vectors are consistently world-space orthonormal basis axes across pitch, roll, and all vehicle types.
+
+
+## Verified MTS wheel geometry bridge
+
+The 24.0.0 bytecode inspection now supports an evidence-based local-axis mapping. `VehicleGroundDeviceBox.updateMembers()` classifies wheel positions by positive `wheelbasePoint.z` (front) and positive `wheelbasePoint.x` (left). `EntityVehicleF_Physics.update()` rotates local `(0,1,0)` into `verticalVector` and computes `sideVector = verticalVector x headingVector`. Consequently the local MTS wheel-reference point maps into the chassis frame as `heading=z, side=x, up=y`. The wheelbase point itself is initialized from the part definition position multiplied by part scale, then transformed by its parent part placement rotation/position where applicable.
+
+`MtsWheelContactReader.readCornerWheelbasePoints()` reads all devices assigned to the four MTS corner boxes, including airborne/non-grounded wheels. `MtsVehicleGeometryAdapter` transforms these four local reference points through the live MTS heading/side basis and world vehicle origin, and supplies per-wheel forward/lateral axes. The geometry is cached through `MtsPhysicsHook.getLatestVehicleGeometry()`.
+
+This output is explicitly wheel reference/attachment geometry, not the tire-road contact patch. The bridge currently uses zero steering angles because the per-wheel MTS steering angle/sign source has not yet been verified; the pure adapter accepts explicit steering angles and tests their axis rotation. It remains read-only telemetry and does not change stock MTS movement.
