@@ -6,11 +6,11 @@ import static org.junit.Assert.*;
 public class VehicleWorldFrameTest {
     @Test
     public void transformsVehicleCoordinatesThroughRotatedWorldBasis() {
-        // heading points world +Z, side points world -X, up remains world +Y.
+        // heading points world +Z, side points world +X, up remains world +Y.
         VehicleWorldFrame frame=VehicleWorldFrame.fromHeadingAndSide(
-                0,0,1, -1,0,0);
+                0,0,1, 1,0,0);
         VehicleWorldFrame.Vector v=frame.toWorldVector(3,2,1);
-        assertEquals(-2.0,v.x,1.0e-12);
+        assertEquals(2.0,v.x,1.0e-12);
         assertEquals(1.0,v.y,1.0e-12);
         assertEquals(3.0,v.z,1.0e-12);
     }
