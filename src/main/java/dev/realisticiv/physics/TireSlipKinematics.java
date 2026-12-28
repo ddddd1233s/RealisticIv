@@ -37,11 +37,17 @@ public final class TireSlipKinematics {
         requireFinite(lateralContactSpeedMps, "Lateral contact speed");
 
         double treadSpeed = wheelAngularVelocityRadps * wheelRadiusM;
+        requireFinite(treadSpeed, "Wheel circumferential speed");
         double denominator = Math.max(LOW_SPEED_REFERENCE_MPS,
                 Math.max(Math.abs(treadSpeed), Math.abs(longitudinalContactSpeedMps)));
-        double slipRatio = (treadSpeed - longitudinalContactSpeedMps) / denominator;
+        // Divide before subtracting: two finite, opposite-sign extreme speeds
+        // can overflow in (treadSpeed - contactSpeed), although the ratio is <= 2.
+        double slipRatio = treadSpeed / denominator
+                - longitudinalContactSpeedMps / denominator;
         double slipAngle = Math.atan2(lateralContactSpeedMps,
                 Math.max(LOW_SPEED_REFERENCE_MPS, Math.abs(longitudinalContactSpeedMps)));
+        requireFinite(slipRatio, "Longitudinal slip ratio");
+        requireFinite(slipAngle, "Slip angle");
         return new Result(slipRatio, slipAngle, treadSpeed,
                 longitudinalContactSpeedMps, lateralContactSpeedMps);
     }
