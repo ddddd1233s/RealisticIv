@@ -50,8 +50,23 @@ jobs:
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.PartEngine > mts-api-report/part-engine-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox > mts-api-report/ground-device-box-bytecode.txt 2>&1 || true
           grep -E '^(minecrafttransportsimulator/(entities/instances/(EntityVehicleF_Physics|AEntityVehicleD_Moving|AEntityVehicleE_Powered|PartEngine|PartGroundDevice)|baseclasses/(VehicleGroundDeviceCollection|VehicleGroundDeviceBox|Point3D|ComputedVariable))\\.class)$' mts-api-report/class-list.txt > mts-api-report/physics-classes.txt || true
+          # Keep the bytecode evidence for chassis-speed units and coordinate conventions
+          # separate from the full dumps so it is quick to review in the artifact.
+          {
+            for report in \
+              mts-api-report/vehicle-physics-bytecode.txt \
+              mts-api-report/moving-vehicle-bytecode.txt \
+              mts-api-report/colliding-vehicle-bytecode.txt \
+              mts-api-report/part-ground-device-bytecode.txt; do
+              echo "===== $report: velocity, heading, motion and wheel position references ====="
+              grep -n -E -B 10 -A 14 \\
+                'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' \\
+                "$report" || true
+            done
+          } > mts-api-report/kinematics-bytecode-evidence.txt
           cat mts-api-report/mcmod.info
           cat mts-api-report/public-signatures.txt
+          cat mts-api-report/kinematics-bytecode-evidence.txt
       - name: Upload API inspection report
         uses: actions/upload-artifact@v4
         with:
