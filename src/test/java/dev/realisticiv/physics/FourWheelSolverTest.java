@@ -156,7 +156,8 @@ public class FourWheelSolverTest {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
         config[0].springRateNpm = Double.MAX_VALUE;
-        input[0].compressionM = 0.30;
+        config[0].maxCompressionM = 2.0;
+        input[0].compressionM = 2.0;
         try {
             FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
             fail("Expected an unrepresentable spring force to be rejected");
@@ -197,8 +198,9 @@ public class FourWheelSolverTest {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
         config[0].xM = Double.MAX_VALUE;
-        config[0].longitudinalStiffnessN = 1.0e308;
-        input[0].slipRatio = 1.0;
+        config[0].longitudinalStiffnessN = 0.0;
+        config[0].corneringStiffnessN = 1.0e308;
+        input[0].slipAngleRad = 0.5;
         try {
             FourWheelSolver.solve(config, input, Double.MAX_VALUE / 9.0, 1.0 / 60.0);
             fail("Expected an unrepresentable wheel yaw moment to be rejected");
