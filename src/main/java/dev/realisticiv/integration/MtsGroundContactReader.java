@@ -27,13 +27,15 @@ public final class MtsGroundContactReader {
         public final boolean blockedVertically;
         public final boolean ableToDoGroundOperations;
         public final boolean collided;
+        public final boolean contactedEntity;
+        public final boolean usingLiquidBoxes;
         public final double collisionDepth;
 
         CornerContact(int cornerIndex, boolean pointValid,
                 double localX, double localY, double localZ,
                 boolean grounded, boolean airborne, boolean blockedVertically,
                 boolean ableToDoGroundOperations, boolean collided,
-                double collisionDepth) {
+                boolean contactedEntity, boolean usingLiquidBoxes, double collisionDepth) {
             this.cornerIndex = cornerIndex;
             this.pointValid = pointValid;
             this.localX = localX;
@@ -44,12 +46,15 @@ public final class MtsGroundContactReader {
             this.blockedVertically = blockedVertically;
             this.ableToDoGroundOperations = ableToDoGroundOperations;
             this.collided = collided;
+            this.contactedEntity = contactedEntity;
+            this.usingLiquidBoxes = usingLiquidBoxes;
             this.collisionDepth = collisionDepth;
         }
 
         /** Ground-state flags are kept separate; this is only a conservative contact gate. */
         public boolean isUsableGroundContact() {
-            return pointValid && grounded && !airborne && ableToDoGroundOperations;
+            return pointValid && grounded && !airborne && ableToDoGroundOperations
+                    && !contactedEntity && !usingLiquidBoxes;
         }
     }
 
@@ -59,7 +64,7 @@ public final class MtsGroundContactReader {
         CornerContact[] result = new CornerContact[4];
         for (int i = 0; i < result.length; i++) {
             result[i] = fromValues(i, Double.NaN, Double.NaN, Double.NaN,
-                    false, false, false, false, false, Double.NaN);
+                    false, false, false, false, false, false, false, Double.NaN);
         }
         return result;
     }
@@ -94,6 +99,8 @@ public final class MtsGroundContactReader {
                     boxType.getField("isBlockedVertically").getBoolean(box),
                     boxType.getField("isAbleToDoGroundOperations").getBoolean(box),
                     boxType.getField("isCollided").getBoolean(box),
+                    boxType.getField("contactedEntity").getBoolean(box),
+                    boxType.getField("isUsingLiquidBoxes").getBoolean(box),
                     readNumber(boxType.getField("collisionDepth"), box));
         }
         return result;
@@ -101,13 +108,14 @@ public final class MtsGroundContactReader {
 
     static CornerContact fromValues(int index, double x, double y, double z,
             boolean grounded, boolean airborne, boolean blockedVertically,
-            boolean ableToDoGroundOperations, boolean collided, double collisionDepth) {
+            boolean ableToDoGroundOperations, boolean collided,
+            boolean contactedEntity, boolean usingLiquidBoxes, double collisionDepth) {
         boolean valid = finite(x) && finite(y) && finite(z)
                 && !(x == 0.0 && y == 0.0 && z == 0.0);
         return new CornerContact(index, valid,
                 valid ? x : Double.NaN, valid ? y : Double.NaN, valid ? z : Double.NaN,
                 grounded, airborne, blockedVertically, ableToDoGroundOperations,
-                collided, collisionDepth);
+                collided, contactedEntity, usingLiquidBoxes, collisionDepth);
     }
 
     private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
