@@ -109,6 +109,34 @@ public class MtsTerrainContactAdapterTest {
     }
 
     @Test
+    public void computesSignedClearanceAlongResolvedFaceNormal() throws Exception {
+        World world = new World();
+        // Lower probe is at world Y=-0.5; hit lies at Y=-1 on the block top.
+        MtsTerrainContactAdapter.Contact top =
+                MtsTerrainContactAdapter.query(world, probes(), 0.2, 0.7).getContact(0);
+        assertTrue(top.normalDistanceValid);
+        assertEquals(0.5, top.probeToTerrainNormalDistanceM, 1e-12);
+
+        // A side face normal is valid too; distance is projected onto that face.
+        world.axis = Axis.X;
+        world.hitPosition = new Point(4, -0.75, 8.5);
+        MtsTerrainContactAdapter.Contact side =
+                MtsTerrainContactAdapter.query(world, probes(), 0.2, 0.7).getContact(0);
+        assertTrue(side.normalDistanceValid);
+        assertEquals(0.0, side.probeToTerrainNormalDistanceM, 1e-12);
+    }
+
+    @Test
+    public void ambiguousFaceHasNoNormalClearance() throws Exception {
+        World world = new World();
+        world.hitPosition = new Point(4.25, -1.5, 8.5);
+        MtsTerrainContactAdapter.Contact contact =
+                MtsTerrainContactAdapter.query(world, probes()).getContact(0);
+        assertFalse(contact.normalDistanceValid);
+        assertTrue(Double.isNaN(contact.probeToTerrainNormalDistanceM));
+    }
+
+    @Test
     public void rejectsLiquidAndNonSolidHits() throws Exception {
         World world = new World();
         world.liquid = true;
