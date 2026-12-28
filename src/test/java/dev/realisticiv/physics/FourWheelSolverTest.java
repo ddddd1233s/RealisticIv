@@ -202,7 +202,7 @@ public class FourWheelSolverTest {
         config[0].corneringStiffnessN = 1.0e308;
         input[0].slipAngleRad = 0.5;
         try {
-            FourWheelSolver.solve(config, input, Double.MAX_VALUE / 9.0, 1.0 / 60.0);
+            FourWheelSolver.solve(config, input, (Double.MAX_VALUE / 9.80665) * 0.9, 1.0 / 60.0);
             fail("Expected an unrepresentable wheel yaw moment to be rejected");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("wheel yaw moment"));
