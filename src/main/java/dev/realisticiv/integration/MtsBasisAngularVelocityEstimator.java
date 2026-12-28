@@ -2,8 +2,7 @@ package dev.realisticiv.integration;
 
 /**
  * Estimates world-space angular velocity from consecutive MTS heading/side
- * basis snapshots. This avoids assigning Euler-angle semantics to MTS
- * rotation. The basis must be a right-handed orthonormal frame:
+ * basis snapshots. The basis must be a right-handed orthonormal frame:
  * up = heading x side. Samples are timestamped in seconds.
  */
 public final class MtsBasisAngularVelocityEstimator {
@@ -23,10 +22,7 @@ public final class MtsBasisAngularVelocityEstimator {
     private double[] previous;
     private double previousTimeSeconds;
 
-    /**
-     * Feed world-space heading and side axes and a monotonic timestamp.
-     * First sample seeds the estimator and returns invalid (no derivative yet).
-     */
+    /** First sample seeds the estimator and returns invalid (no derivative yet). */
     public synchronized Result update(double hx,double hy,double hz,
             double sx,double sy,double sz,double timeSeconds) {
         double[] input={hx,hy,hz,sx,sy,sz,timeSeconds};
@@ -38,8 +34,10 @@ public final class MtsBasisAngularVelocityEstimator {
         if(Math.abs(dot)>1.0e-3) return resetInvalid();
         // Gram-Schmidt removes harmless floating-point drift.
         s=normalize(s[0]-dot*h[0],s[1]-dot*h[1],s[2]-dot*h[2]);
-        double[] u=normalize(cross(h,s)[0],cross(h,s)[1],cross(h,s)[2]);
-        if(s==null || u==null) return resetInvalid();
+        if(s==null) return resetInvalid();
+        double[] cross=cross(h,s);
+        double[] u=normalize(cross[0],cross[1],cross[2]);
+        if(u==null) return resetInvalid();
         double[] current={h[0],h[1],h[2],s[0],s[1],s[2],u[0],u[1],u[2]};
         if(previous==null) {
             previous=current; previousTimeSeconds=timeSeconds;
@@ -65,18 +63,31 @@ public final class MtsBasisAngularVelocityEstimator {
             ax=(delta[2][1]-delta[1][2])*0.5;
             ay=(delta[0][2]-delta[2][0])*0.5;
             az=(delta[1][0]-delta[0][1])*0.5;
-            double scale=1.0/dt;
             previous=current; previousTimeSeconds=timeSeconds;
-            return new Result(true,ax*scale,ay*scale,az*scale,dt);
+            return new Result(true,ax/dt,ay/dt,az/dt,dt);
         }
         if(Math.PI-angle<1.0e-5) {
-            // Stable diagonal-based axis extraction near 180 degrees.
-            ax=Math.sqrt(Math.max(0.0,(delta[0][0]+1.0)*0.5));
-            ay=Math.sqrt(Math.max(0.0,(delta[1][1]+1.0)*0.5));
-            az=Math.sqrt(Math.max(0.0,(delta[2][2]+1.0)*0.5));
-            if(delta[2][1]-delta[1][2]<0) ax=-ax;
-            if(delta[0][2]-delta[2][0]<0) ay=-ay;
-            if(delta[1][0]-delta[0][1]<0) az=-az;
+            // At pi the skew-symmetric terms vanish. Recover signs from
+            // symmetric off-diagonal terms using the largest diagonal.
+            if(delta[0][0]>=delta[1][1] && delta[0][0]>=delta[2][2]) {
+                ax=Math.sqrt(Math.max(0.0,(delta[0][0]+1.0)*0.5));
+                if(ax<1.0e-8) return reseedInvalid(current,timeSeconds,dt);
+                ay=(delta[0][1]+delta[1][0])/(4.0*ax);
+                az=(delta[0][2]+delta[2][0])/(4.0*ax);
+            } else if(delta[1][1]>=delta[2][2]) {
+                ay=Math.sqrt(Math.max(0.0,(delta[1][1]+1.0)*0.5));
+                if(ay<1.0e-8) return reseedInvalid(current,timeSeconds,dt);
+                ax=(delta[0][1]+delta[1][0])/(4.0*ay);
+                az=(delta[1][2]+delta[2][1])/(4.0*ay);
+            } else {
+                az=Math.sqrt(Math.max(0.0,(delta[2][2]+1.0)*0.5));
+                if(az<1.0e-8) return reseedInvalid(current,timeSeconds,dt);
+                ax=(delta[0][2]+delta[2][0])/(4.0*az);
+                ay=(delta[1][2]+delta[2][1])/(4.0*az);
+            }
+            double norm=Math.sqrt(ax*ax+ay*ay+az*az);
+            if(!finite(norm)||norm<1.0e-8) return reseedInvalid(current,timeSeconds,dt);
+            ax/=norm; ay/=norm; az/=norm;
         } else {
             double scale=1.0/(2.0*Math.sin(angle));
             ax=(delta[2][1]-delta[1][2])*scale;
@@ -88,6 +99,9 @@ public final class MtsBasisAngularVelocityEstimator {
         return new Result(true,ax*rate,ay*rate,az*rate,dt);
     }
 
+    private Result reseedInvalid(double[] frame,double time,double dt) {
+        previous=frame; previousTimeSeconds=time; return Result.invalid(dt);
+    }
     public synchronized void reset() { previous=null; previousTimeSeconds=0.0; }
     private Result resetInvalid() { previous=null; return Result.invalid(Double.NaN); }
     private static double[] normalize(double x,double y,double z) {

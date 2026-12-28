@@ -14,13 +14,37 @@ public class MtsBasisAngularVelocityEstimatorTest {
     public void estimatesWorldYawFromHeadingAndSideBasis() {
         MtsBasisAngularVelocityEstimator e=new MtsBasisAngularVelocityEstimator();
         e.update(1,0,0,0,1,0,1.0);
-        // Rotate the frame +90 degrees about world Z over 0.1 seconds.
-        MtsBasisAngularVelocityEstimator.Result r=e.update(
-                0,1,0,-1,0,0,1.1);
+        MtsBasisAngularVelocityEstimator.Result r=e.update(0,1,0,-1,0,0,1.1);
         assertTrue(r.valid);
         assertEquals(0.0,r.worldXRadPerSecond,1.0e-8);
         assertEquals(0.0,r.worldYRadPerSecond,1.0e-8);
         assertEquals(Math.PI/2.0/0.1,r.worldZRadPerSecond,1.0e-7);
+    }
+
+    @Test
+    public void extractsSignedAxisForExactHalfTurnWithDiagonalAxis() {
+        MtsBasisAngularVelocityEstimator e=new MtsBasisAngularVelocityEstimator();
+        e.update(1,0,0,0,1,0,1.0);
+        // R(pi, (1,1,0)/sqrt(2)) = [[0,1,0],[1,0,0],[0,0,-1]].
+        MtsBasisAngularVelocityEstimator.Result r=e.update(0,1,0,1,0,0,1.1);
+        assertTrue(r.valid);
+        double rate=Math.PI/0.1/Math.sqrt(2.0);
+        assertEquals(rate,r.worldXRadPerSecond,1.0e-6);
+        assertEquals(rate,r.worldYRadPerSecond,1.0e-6);
+        assertEquals(0.0,r.worldZRadPerSecond,1.0e-6);
+    }
+
+    @Test
+    public void preservesNegativeComponentForHalfTurnAxis() {
+        MtsBasisAngularVelocityEstimator e=new MtsBasisAngularVelocityEstimator();
+        e.update(1,0,0,0,1,0,1.0);
+        // R(pi, (1,-1,0)/sqrt(2)) = [[0,-1,0],[-1,0,0],[0,0,-1]].
+        MtsBasisAngularVelocityEstimator.Result r=e.update(0,-1,0,-1,0,0,1.1);
+        assertTrue(r.valid);
+        double rate=Math.PI/0.1/Math.sqrt(2.0);
+        assertEquals(rate,r.worldXRadPerSecond,1.0e-6);
+        assertEquals(-rate,r.worldYRadPerSecond,1.0e-6);
+        assertEquals(0.0,r.worldZRadPerSecond,1.0e-6);
     }
 
     @Test
