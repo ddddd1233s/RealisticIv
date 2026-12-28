@@ -26,13 +26,15 @@ public class MtsTerrainContactAdapterTest {
         boolean liquid;
         boolean solid = true;
         boolean miss;
+        Axis axis = Axis.Y;
+        Point hitPosition = new Point(4.25, 64.0, 8.5);
         Point lastStart, lastEnd;
         public Hit getBlockHit(Point start, Point end) {
             lastStart=start; lastEnd=end;
-            return miss ? null : new Hit(new Point(4, 63, 8), new Point(4.25, 63, 8.5), Axis.Y);
+            return miss ? null : new Hit(new Point(4, 63, 8), hitPosition, axis);
         }
         public boolean isBlockLiquid(Point position) { return liquid; }
-        public boolean isBlockSolid(Point position, Axis side) { return solid && side == Axis.Y; }
+        public boolean isBlockSolid(Point position, Axis side) { return solid; }
         public float getBlockSlipperiness(Point position) { return 0.6F; }
     }
 
@@ -58,11 +60,51 @@ public class MtsTerrainContactAdapterTest {
         assertEquals(4.0, contact.blockX, 0.0);
         assertEquals(63.0, contact.blockY, 0.0);
         assertEquals(4.25, contact.hitX, 0.0);
-        assertEquals(63.0, contact.hitY, 0.0);
+        assertEquals(64.0, contact.hitY, 0.0);
         assertEquals("Y", contact.sideAxis);
+        assertTrue(contact.normalValid);
+        assertEquals(0.0, contact.normalX, 0.0);
+        assertEquals(1.0, contact.normalY, 0.0);
+        assertEquals(0.0, contact.normalZ, 0.0);
         assertEquals(0.6, contact.slipperiness, 1e-6);
-        assertEquals(-0.3, world.lastStart.y, 1e-12);
-        assertEquals(-1.2, world.lastEnd.y, 1e-12);
+        assertEquals(0.7, world.lastStart.y, 1e-12);
+        assertEquals(-0.2, world.lastEnd.y, 1e-12);
+    }
+
+    @Test
+    public void resolvesSignedNormalsForAllSixBlockFaces() throws Exception {
+        World world = new World();
+        Axis[] axes = {Axis.X, Axis.X, Axis.Y, Axis.Y, Axis.Z, Axis.Z};
+        Point[] hits = {
+                new Point(4, 63.5, 8.5), new Point(5, 63.5, 8.5),
+                new Point(4.5, 63, 8.5), new Point(4.5, 64, 8.5),
+                new Point(4.5, 63.5, 8), new Point(4.5, 63.5, 9)
+        };
+        double[][] expected = {
+                {-1,0,0}, {1,0,0}, {0,-1,0}, {0,1,0}, {0,0,-1}, {0,0,1}
+        };
+        for (int i = 0; i < axes.length; i++) {
+            world.axis = axes[i];
+            world.hitPosition = hits[i];
+            MtsTerrainContactAdapter.Contact contact =
+                    MtsTerrainContactAdapter.query(world, probes()).getContact(0);
+            assertTrue("face " + i, contact.valid);
+            assertTrue("normal " + i, contact.normalValid);
+            assertEquals(expected[i][0], contact.normalX, 0.0);
+            assertEquals(expected[i][1], contact.normalY, 0.0);
+            assertEquals(expected[i][2], contact.normalZ, 0.0);
+        }
+    }
+
+    @Test
+    public void ambiguousFaceDoesNotInventNormal() throws Exception {
+        World world = new World();
+        world.hitPosition = new Point(4.25, 63.5, 8.5);
+        MtsTerrainContactAdapter.Contact contact =
+                MtsTerrainContactAdapter.query(world, probes()).getContact(0);
+        assertTrue(contact.valid);
+        assertFalse(contact.normalValid);
+        assertTrue(Double.isNaN(contact.normalX));
     }
 
     @Test
