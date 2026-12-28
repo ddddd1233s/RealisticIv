@@ -112,12 +112,15 @@ public final class MtsPhysicsHook {
                         TERRAIN_CLEARANCE.put(vehicle, tracker.update(
                                 terrain, vehicle.world.getTotalWorldTime() / 20.0));
                     } catch (ReflectiveOperationException | RuntimeException terrainError) {
+                        invalidateTerrainTelemetry(vehicle);
                         synchronized (TERRAIN_QUERY_REPORTED) {
                             if (TERRAIN_QUERY_REPORTED.add(vehicle)) {
-                                LOGGER.warn("MTS block-ray terrain query unavailable; retaining probe-only contact data.", terrainError);
+                                LOGGER.warn("MTS block-ray terrain query unavailable; terrain telemetry invalidated.", terrainError);
                             }
                         }
                     }
+                } else {
+                    invalidateTerrainTelemetry(vehicle);
                 }
                 MtsChassisVelocityAdapter.Velocity velocity =
                         MtsChassisVelocityAdapter.adapt(kinematics);
@@ -140,6 +143,8 @@ public final class MtsPhysicsHook {
                 WHEEL_SPEED_MISMATCH.put(vehicle,
                         MtsWheelSpeedMismatchTelemetry.calculate(
                                 SOLVER_WHEELS.get(vehicle), velocity));
+            } else {
+                invalidateTerrainTelemetry(vehicle);
             }
 
             int contactCount = 0;
@@ -165,6 +170,29 @@ public final class MtsPhysicsHook {
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS pre-force contact capture failed; original physics is unchanged.", error);
         }
+    }
+
+    /**
+     * Breaks terrain-clearance history and removes cached hits whenever the
+     * current update cannot produce a complete terrain sample. This prevents
+     * callers from observing a previous tick's contact as if it were current.
+     */
+    private static void invalidateTerrainTelemetry(Entity vehicle) {
+        TERRAIN_CONTACTS.remove(vehicle);
+        if (vehicle.world == null) {
+            TERRAIN_CLEARANCE.remove(vehicle);
+            return;
+        }
+        MtsTerrainClearanceTracker tracker;
+        synchronized (TERRAIN_CLEARANCE_TRACKERS) {
+            tracker = TERRAIN_CLEARANCE_TRACKERS.get(vehicle);
+            if (tracker == null) {
+                tracker = new MtsTerrainClearanceTracker();
+                TERRAIN_CLEARANCE_TRACKERS.put(vehicle, tracker);
+            }
+        }
+        TERRAIN_CLEARANCE.put(vehicle, tracker.update(
+                null, vehicle.world.getTotalWorldTime() / 20.0));
     }
 
     /** Captures the engine/propeller accumulator after MTS has calculated it. */
