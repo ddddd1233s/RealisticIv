@@ -7,6 +7,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import static org.junit.Assert.*;
@@ -36,7 +37,7 @@ public class RealisticIVTransformerTest {
         }
         assertNotNull(update);
 
-        int before = -1, force = -1, afterForce = -1, ground = -1, afterGround = -1;
+        int before = -1, force = -1, afterForce = -1, guard = -1, ground = -1, afterGround = -1;
         int index = 0;
         for (AbstractInsnNode instruction = update.instructions.getFirst();
              instruction != null; instruction = instruction.getNext(), index++) {
@@ -45,6 +46,7 @@ public class RealisticIVTransformerTest {
             if ("beforeMtsForces".equals(name)) before = index;
             if ("getForcesAndMotions".equals(name)) force = index;
             if ("afterMtsForces".equals(name)) afterForce = index;
+            if ("shouldRunStockGroundOperations".equals(name)) guard = index;
             if ("performGroundOperations".equals(name)) ground = index;
             if ("afterMtsGroundOperations".equals(name)) afterGround = index;
         }
@@ -52,7 +54,19 @@ public class RealisticIVTransformerTest {
         assertTrue("pre-force callback must precede MTS force calculation", before >= 0 && before < force);
         assertTrue("post-force callback must follow MTS force calculation", force < afterForce);
         assertTrue("ground operations must follow force calculation", afterForce < ground);
+        assertTrue("ground policy must be checked before stock ground operations",
+                afterForce < guard && guard < ground);
         assertTrue("post-ground callback must follow ground operations", ground < afterGround);
+        boolean hasConditionalSkip = false;
+        for (AbstractInsnNode instruction = update.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (instruction instanceof JumpInsnNode
+                    && ((JumpInsnNode) instruction).getOpcode() == Opcodes.IFEQ) {
+                hasConditionalSkip = true;
+            }
+        }
+        assertTrue("replacement success must be able to skip stock ground operations",
+                hasConditionalSkip);
     }
 
     private static final class MethodVisitorBuilder {
