@@ -76,13 +76,15 @@ public final class FourWheelSolver {
     /**
      * Solves four independent contact patches and combines their forces/moments.
      * Wheel order is caller-defined; each config carries its own position/steer.
+     * Non-finite per-wheel telemetry/configuration is neutralized to avoid NaN
+     * propagation through the combined vehicle force and moment result.
      */
     public static AxleResult solve(WheelConfig[] configs, WheelInput[] inputs,
                                    double sprungMassKg, double dtSeconds) {
         if (configs == null || inputs == null || configs.length != 4 || inputs.length != 4)
             throw new IllegalArgumentException("Exactly four wheel configs and inputs are required");
-        if (!(dtSeconds > 0.0) || Double.isInfinite(dtSeconds)
-                || !(sprungMassKg > 0.0) || Double.isInfinite(sprungMassKg))
+        if (!(dtSeconds > 0.0) || !finite(dtSeconds)
+                || !(sprungMassKg > 0.0) || !finite(sprungMassKg))
             throw new IllegalArgumentException("Mass and timestep must be finite and positive");
 
         AxleResult total = new AxleResult();
@@ -109,13 +111,13 @@ public final class FourWheelSolver {
             total.totalNormalLoadN += out.normalLoadN;
 
             double mu = Math.max(0.0, finiteOrZero(in.surfaceGrip));
-            double fx = Math.max(0.0, c.longitudinalStiffnessN) * finiteOrZero(in.slipRatio);
-            double fy = -Math.max(0.0, c.corneringStiffnessN)
+            double fx = Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN))
+                    * finiteOrZero(in.slipRatio);
+            double fy = -Math.max(0.0, finiteOrZero(c.corneringStiffnessN))
                     * Math.tan(clamp(finiteOrZero(in.slipAngleRad), -1.35, 1.35));
 
-            // Apply the combined-slip friction circle in tire coordinates.  Scaling
-            // here also keeps the wheel reaction torque consistent with the force
-            // that the tire can actually transmit to the road.
+            // Apply the combined-slip friction circle in tire coordinates. Scaling
+            // also keeps wheel reaction torque consistent with transmitted tire force.
             double limit = mu * out.normalLoadN;
             double magnitude = Math.sqrt(fx * fx + fy * fy);
             if (magnitude > limit && magnitude > EPSILON) {
@@ -125,8 +127,9 @@ public final class FourWheelSolver {
             }
 
             // Rotate the limited tire forces from wheel frame into chassis frame.
-            double cs = Math.cos(c.steerAngleRad);
-            double sn = Math.sin(c.steerAngleRad);
+            double steerAngle = finiteOrZero(c.steerAngleRad);
+            double cs = Math.cos(steerAngle);
+            double sn = Math.sin(steerAngle);
             double bodyFx = fx * cs - fy * sn;
             double bodyFy = fx * sn + fy * cs;
             out.longitudinalForceN = bodyFx;
@@ -150,8 +153,12 @@ public final class FourWheelSolver {
         return total;
     }
 
+    private static boolean finite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
+    }
+
     private static double finiteOrZero(double value) {
-        return Double.isNaN(value) || Double.isInfinite(value) ? 0.0 : value;
+        return finite(value) ? value : 0.0;
     }
 
     private static double clamp(double value, double min, double max) {
