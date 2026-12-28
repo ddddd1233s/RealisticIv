@@ -21,9 +21,9 @@ public class WheelContactSlipAdapterTest {
         WheelContactSlipAdapter.Result r=WheelContactSlipAdapter.calculate(
                 4,0,0, 0,0,0, 0,0,0,
                 1,0,0, 0,0,1,
-                8,0.5);
-        assertEquals(2.0,r.tireSlip.wheelCircumferentialSpeedMps,1.0e-12);
-        assertEquals(-0.5,r.tireSlip.longitudinalSlipRatio,1.0e-12);
+                12,0.5);
+        assertEquals(6.0,r.tireSlip.wheelCircumferentialSpeedMps,1.0e-12);
+        assertEquals(0.3333333333333333,r.tireSlip.longitudinalSlipRatio,1.0e-12);
     }
 
     @Test
