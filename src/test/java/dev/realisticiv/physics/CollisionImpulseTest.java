@@ -53,6 +53,40 @@ public class CollisionImpulseTest {
         assertEquals(0.0, state.vz, 1.0e-12);
     }
 
+
+    @Test
+    public void veryLargeFiniteNormalIsNormalizedWithoutOverflow() {
+        VehicleState state = new VehicleState();
+        state.vx = -3.0;
+        state.vz = -4.0;
+        PhysicsEngine.resolveNormalImpulse(state,
+                Double.MAX_VALUE, Double.MAX_VALUE, 0.0);
+        assertEquals(0.5, state.vx, 1.0e-12);
+        assertEquals(-0.5, state.vz, 1.0e-12);
+    }
+
+    @Test
+    public void unrepresentableImpulseResponseLeavesVelocityUnchanged() {
+        VehicleState state = new VehicleState();
+        state.vx = -Double.MAX_VALUE;
+        state.vz = 0.0;
+        PhysicsEngine.resolveNormalImpulse(state, 1.0, 0.0, 1.0);
+        assertEquals(-Double.MAX_VALUE, state.vx, 0.0);
+        assertEquals(0.0, state.vz, 0.0);
+        assertTrue(Double.isFinite(state.vx));
+        assertTrue(Double.isFinite(state.vz));
+    }
+
+    @Test
+    public void largeFiniteVelocityWithObliqueNormalRejectsOverflowAtomically() {
+        VehicleState state = new VehicleState();
+        state.vx = -Double.MAX_VALUE;
+        state.vz = -Double.MAX_VALUE;
+        PhysicsEngine.resolveNormalImpulse(state, 1.0, 1.0, 1.0);
+        assertEquals(-Double.MAX_VALUE, state.vx, 0.0);
+        assertEquals(-Double.MAX_VALUE, state.vz, 0.0);
+    }
+
     @Test
     public void corruptedVehicleStateIsSanitizedBeforeImpulseResolution() {
         VehicleState state = new VehicleState();
