@@ -144,7 +144,7 @@ public final class MtsPhysicsHook {
                         MtsWheelSpeedMismatchTelemetry.calculate(
                                 SOLVER_WHEELS.get(vehicle), velocity));
             } else {
-                invalidateTerrainTelemetry(vehicle);
+                invalidatePreForceTelemetry(vehicle);
             }
 
             int contactCount = 0;
@@ -168,9 +168,27 @@ public final class MtsPhysicsHook {
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException error) {
-            invalidateTerrainTelemetry(vehicle);
+            invalidatePreForceTelemetry(vehicle);
             LOGGER.warn("MTS pre-force contact capture failed; original physics is unchanged.", error);
         }
+    }
+
+    /**
+     * Clears every snapshot derived from the current pre-force sample. A failed
+     * capture must not leave callers observing a previous tick as current data.
+     */
+    private static void invalidatePreForceTelemetry(Entity vehicle) {
+        LATEST.remove(vehicle);
+        GROUND_CONTACTS.remove(vehicle);
+        SOLVER_WHEELS.remove(vehicle);
+        CHASSIS_VELOCITY.remove(vehicle);
+        WHEEL_SPEED_MISMATCH.remove(vehicle);
+        BASIS_ANGULAR_ESTIMATORS.remove(vehicle);
+        BASIS_ANGULAR_VELOCITY.remove(vehicle);
+        GROUND_CONTACT_GEOMETRY.remove(vehicle);
+        VEHICLE_GEOMETRY.remove(vehicle);
+        KINEMATICS.remove(vehicle);
+        invalidateTerrainTelemetry(vehicle);
     }
 
     /**
@@ -208,7 +226,9 @@ public final class MtsPhysicsHook {
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) POST_FORCE_KINEMATICS.put(vehicle, kinematics);
         } catch (ReflectiveOperationException | RuntimeException error) {
-            LOGGER.warn("MTS post-force capture failed; original physics is unchanged.", error);
+            FORCE_OUTPUT.remove(vehicle);
+            POST_FORCE_KINEMATICS.remove(vehicle);
+            LOGGER.warn("MTS post-force capture failed; stale post-force telemetry was cleared.", error);
         }
     }
 
@@ -234,7 +254,8 @@ public final class MtsPhysicsHook {
                     MtsVehicleKinematicsReader.read(vehicle);
             if (snapshot != null) POST_GROUND.put(vehicle, snapshot);
         } catch (ReflectiveOperationException | RuntimeException error) {
-            LOGGER.warn("MTS post-ground telemetry capture failed; original physics is unchanged.", error);
+            POST_GROUND.remove(vehicle);
+            LOGGER.warn("MTS post-ground telemetry capture failed; stale post-ground telemetry was cleared.", error);
         }
     }
 
