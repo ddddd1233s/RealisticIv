@@ -174,3 +174,8 @@ This audit identifies a viable next data source for a terrain-contact stage: que
 The exact-JAR API audit confirms that `BlockHitResult` contains `blockPosition`, `hitPosition`, and `side` fields. The side value is retained as an axis token; it is not promoted to an oriented world normal because the inspected result type does not itself encode a signed normal vector. Surface slipperiness is telemetry only and is not yet converted into tire grip.
 
 This bridge provides a real block-ray hit location for the eligible MTS probe ray, but it does **not** measure the wheel's suspension endpoint, tire contact patch, normal load, or suspension travel. It remains read-only and the stock MTS physics path is unchanged. The live wrapper lookup and ray behavior still require in-game validation against MTS 24.0.0.
+
+
+### Signed terrain-face normals
+
+The terrain bridge now resolves a signed world-axis unit normal from the MTS hit axis plus the hit coordinate relative to the hit block's unit-cell bounds. It supports all six axis-aligned block faces. Because `BlockHitResult.side` is only an unsigned X/Y/Z axis, a hit whose coordinate is not within tolerance of a corresponding cell face is retained as a geometric hit but marked `normalValid=false`; no normal is guessed. Tests cover all six signed normals and the ambiguous-face case. These normals describe block-face orientation, not a smoothed terrain normal or tire contact patch.
