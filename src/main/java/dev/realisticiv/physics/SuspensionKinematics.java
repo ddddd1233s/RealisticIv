@@ -24,9 +24,13 @@ public final class SuspensionKinematics {
         requirePositiveFinite(dtSeconds, "dtSeconds");
 
         double rawCompression = restLengthM - measuredLengthM;
+        requireFinite(rawCompression, "rawCompressionM");
         double compression = clamp(rawCompression, -maxDroopM, maxCompressionM);
         double velocity = Double.isNaN(previousCompressionM)
                 ? 0.0 : (compression - previousCompressionM) / dtSeconds;
+        requireFinite(velocity, "compressionVelocityMps");
+
+        // Commit history only after the complete candidate sample is valid.
         previousCompressionM = compression;
         return new Result(rawCompression, compression, velocity, true);
     }
@@ -63,6 +67,12 @@ public final class SuspensionKinematics {
     private static void requireNonNegativeFinite(double value, String name) {
         if (value < 0.0 || Double.isNaN(value) || Double.isInfinite(value)) {
             throw new IllegalArgumentException(name + " must be finite and non-negative");
+        }
+    }
+
+    private static void requireFinite(double value, String name) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException(name + " must be finite");
         }
     }
 
