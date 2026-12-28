@@ -27,6 +27,12 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelSpeedMismatchTelemetry> WHEEL_SPEED_MISMATCH =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelSpeedMismatchTelemetry>());
+    private static final Map<Entity, MtsBasisAngularVelocityEstimator> BASIS_ANGULAR_ESTIMATORS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsBasisAngularVelocityEstimator>());
+    private static final Map<Entity, MtsBasisAngularVelocityEstimator.Result> BASIS_ANGULAR_VELOCITY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsBasisAngularVelocityEstimator.Result>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -60,6 +66,21 @@ public final class MtsPhysicsHook {
                 MtsChassisVelocityAdapter.Velocity velocity =
                         MtsChassisVelocityAdapter.adapt(kinematics);
                 CHASSIS_VELOCITY.put(vehicle, velocity);
+                // Estimate angular velocity from successive world-space basis snapshots,
+                // not from unverified Euler-angle fields. World time is measured in ticks.
+                MtsBasisAngularVelocityEstimator estimator;
+                synchronized (BASIS_ANGULAR_ESTIMATORS) {
+                    estimator = BASIS_ANGULAR_ESTIMATORS.get(vehicle);
+                    if (estimator == null) {
+                        estimator = new MtsBasisAngularVelocityEstimator();
+                        BASIS_ANGULAR_ESTIMATORS.put(vehicle, estimator);
+                    }
+                }
+                MtsBasisAngularVelocityEstimator.Result angularVelocity = estimator.update(
+                        kinematics.headingX, kinematics.headingY, kinematics.headingZ,
+                        kinematics.sideX, kinematics.sideY, kinematics.sideZ,
+                        vehicle.world.getTotalWorldTime() / 20.0);
+                BASIS_ANGULAR_VELOCITY.put(vehicle, angularVelocity);
                 WHEEL_SPEED_MISMATCH.put(vehicle,
                         MtsWheelSpeedMismatchTelemetry.calculate(
                                 SOLVER_WHEELS.get(vehicle), velocity));
@@ -143,6 +164,11 @@ public final class MtsPhysicsHook {
     /** Signed chassis-local velocity derived from MTS motion and its heading/side basis. */
     public static MtsChassisVelocityAdapter.Velocity getLatestChassisVelocity(Entity vehicle) {
         return CHASSIS_VELOCITY.get(vehicle);
+    }
+
+    /** World angular velocity estimated from consecutive MTS heading/side bases. */
+    public static MtsBasisAngularVelocityEstimator.Result getLatestBasisAngularVelocity(Entity vehicle) {
+        return BASIS_ANGULAR_VELOCITY.get(vehicle);
     }
 
     /** Magnitude-only wheel/chassis speed comparison; diagnostic, never a tire-force input. */
