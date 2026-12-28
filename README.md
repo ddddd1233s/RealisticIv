@@ -232,3 +232,8 @@ The solver now neutralizes non-finite per-wheel configuration values as well as 
 ## Vehicle-state fault containment
 
 Before either planar physics step, `VehicleState.clampInputs()` now replaces non-finite position, velocity, yaw, and yaw-rate values with a stationary/zero fallback. Invalid physical parameters are restored to documented baseline defaults, while finite but out-of-range controls and positive-only parameters are bounded. This prevents corrupted state from propagating NaN/Infinity through integration. Regression tests cover corrupted dynamic state, every tunable scalar, bounded controls, and a complete physics step. The fallback is a numerical safety net, not a substitute for validating upstream MTS telemetry or tuning a vehicle's physical parameters.
+
+
+## Four-wheel chassis integration regression coverage
+
+`PhysicsEngine.stepWithWheels()` now has direct regression coverage for the solver-to-chassis boundary: forward tire force follows the documented world-axis mapping at zero yaw, an off-center tire force produces the expected yaw-moment sign, airborne/no-contact wheels do not add tire acceleration or yaw, and corrupted chassis state is sanitized before integration. These tests verify force-frame wiring and numerical containment; they do not calibrate the tire model or establish live MTS runtime compatibility.
