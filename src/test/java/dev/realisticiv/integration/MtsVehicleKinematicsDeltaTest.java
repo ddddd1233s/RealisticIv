@@ -41,6 +41,7 @@ public class MtsVehicleKinematicsDeltaTest {
     public static class Orientation { public Point angles = new Point(4, 5, 6); }
     public static class TestVehicle {
         public Point headingVector = new Point(0, 0, 1);
+        public Point sideVector = new Point(1, 0, 0);
         public Angles rotation = new Angles();
         public Orientation orientation = new Orientation();
         public Point motion;
