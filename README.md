@@ -72,3 +72,10 @@ The transformer now checks `MtsPhysicsHook.shouldRunStockGroundOperations()` imm
 A server-side integration can register an implementation of `MtsGroundOperationOverride` through `MtsGroundOperationDispatcher.register(...)`. The implementation must apply the complete replacement for braking, lateral grip/skid, and steering/yaw, then return `true` only after successful application. Returning `false`, throwing an exception, running on a client, or having no registered implementation leaves the stock MTS call enabled.
 
 This is deliberately fail-safe. RealisticIV does not register a replacement automatically, and the current solver is not yet wired to this contract. Do not register a partial implementation: skipping the MTS method also skips its complete ground-operation behavior. The post-ground telemetry callback remains at the same update boundary and observes either the successful replacement result or stock MTS result.
+
+
+## Conservative four-wheel solver input bridge
+
+`MtsWheelSolverInputAdapter` now maps the four stable MTS corner slots (FL, FR, RL, RR) into the SI `FourWheelSolver` DTOs and is cached by the server-side update hook. It transfers only the values whose conversions are currently supported by the 24.0.0 bytecode inspection: wheel radius (MTS height is diameter) and wheel angular speed (radians per 20-TPS update, converted to rad/s). Empty or invalid contacts are marked as not in contact.
+
+This bridge is intentionally **diagnostic-only**, not a force-ready tire adapter. It leaves suspension travel, compression velocity, slip ratio, slip angle, wheel position/orientation, and tire friction uncalibrated. In particular, MTS `motiveFrictionVar` and `lateralFrictionVar` are aggregate ground-operation inputs, not dimensionless tire coefficients; they are not copied into solver grip. The adapted input therefore sets `surfaceGrip = 0`, preventing guessed forces. The next integration step must establish these missing quantities from verified MTS runtime state or a validated contact model before a replacement can safely be registered.
