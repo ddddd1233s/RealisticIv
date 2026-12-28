@@ -16,16 +16,14 @@ public class RealisticIVTransformerTest {
             "minecrafttransportsimulator/entities/instances/AEntityVehicleD_Moving";
 
     @Test
-    public void insertsHookImmediatelyBeforeMtsForceCalculation() {
+    public void injectsHooksAtForceAndGroundOperationBoundaries() {
         ClassWriter writer = new ClassWriter(0);
         writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER,
                 TARGET, null, "java/lang/Object", null);
-
-        MethodVisitorBuilder.addForceMethod(writer);
-        byte[] original = writer.toByteArray();
+        MethodVisitorBuilder.addUpdateMethod(writer);
 
         byte[] transformed = new RealisticIVTransformer().transform(
-                TARGET.replace('/', '.'), TARGET.replace('/', '.'), original);
+                TARGET.replace('/', '.'), TARGET.replace('/', '.'), writer.toByteArray());
 
         ClassNode node = new ClassNode(Opcodes.ASM5);
         new ClassReader(transformed).accept(node, 0);
@@ -38,35 +36,36 @@ public class RealisticIVTransformerTest {
         }
         assertNotNull(update);
 
-        boolean beforeHookSeen = false;
-        boolean forceCallSeenAfterBeforeHook = false;
-        boolean afterHookSeen = false;
+        int before = -1, force = -1, afterForce = -1, ground = -1, afterGround = -1;
+        int index = 0;
         for (AbstractInsnNode instruction = update.instructions.getFirst();
-             instruction != null; instruction = instruction.getNext()) {
+             instruction != null; instruction = instruction.getNext(), index++) {
             if (!(instruction instanceof MethodInsnNode)) continue;
-            MethodInsnNode call = (MethodInsnNode) instruction;
-            if ("beforeMtsForces".equals(call.name)) {
-                beforeHookSeen = true;
-            } else if (beforeHookSeen && "getForcesAndMotions".equals(call.name)) {
-                forceCallSeenAfterBeforeHook = true;
-            } else if (forceCallSeenAfterBeforeHook && "afterMtsForces".equals(call.name)) {
-                afterHookSeen = true;
-                break;
-            }
+            String name = ((MethodInsnNode) instruction).name;
+            if ("beforeMtsForces".equals(name)) before = index;
+            if ("getForcesAndMotions".equals(name)) force = index;
+            if ("afterMtsForces".equals(name)) afterForce = index;
+            if ("performGroundOperations".equals(name)) ground = index;
+            if ("afterMtsGroundOperations".equals(name)) afterGround = index;
         }
-        assertTrue("pre-force hook must be injected", beforeHookSeen);
-        assertTrue("MTS force calculation must follow the pre-hook", forceCallSeenAfterBeforeHook);
-        assertTrue("post-force hook must run after MTS force calculation", afterHookSeen);
+
+        assertTrue("pre-force callback must precede MTS force calculation", before >= 0 && before < force);
+        assertTrue("post-force callback must follow MTS force calculation", force < afterForce);
+        assertTrue("ground operations must follow force calculation", afterForce < ground);
+        assertTrue("post-ground callback must follow ground operations", ground < afterGround);
     }
 
     private static final class MethodVisitorBuilder {
-        private static void addForceMethod(ClassWriter writer) {
+        private static void addUpdateMethod(ClassWriter writer) {
             org.objectweb.asm.MethodVisitor update =
                     writer.visitMethod(Opcodes.ACC_PUBLIC, "update", "()V", null, null);
             update.visitCode();
             update.visitVarInsn(Opcodes.ALOAD, 0);
             update.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TARGET,
                     "getForcesAndMotions", "()V", false);
+            update.visitVarInsn(Opcodes.ALOAD, 0);
+            update.visitMethodInsn(Opcodes.INVOKEVIRTUAL, TARGET,
+                    "performGroundOperations", "()V", false);
             update.visitInsn(Opcodes.RETURN);
             update.visitMaxs(1, 1);
             update.visitEnd();
@@ -77,6 +76,13 @@ public class RealisticIVTransformerTest {
             force.visitInsn(Opcodes.RETURN);
             force.visitMaxs(0, 1);
             force.visitEnd();
+
+            org.objectweb.asm.MethodVisitor ground =
+                    writer.visitMethod(Opcodes.ACC_PROTECTED, "performGroundOperations", "()V", null, null);
+            ground.visitCode();
+            ground.visitInsn(Opcodes.RETURN);
+            ground.visitMaxs(0, 1);
+            ground.visitEnd();
             writer.visitEnd();
         }
     }
