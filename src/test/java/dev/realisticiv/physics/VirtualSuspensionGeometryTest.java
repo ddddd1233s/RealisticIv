@@ -33,7 +33,7 @@ public class VirtualSuspensionGeometryTest {
 
         VirtualSuspensionGeometry.Result droop =
                 suspension.update(0, 0, 0.80, 0.20, 0.08, 0.02);
-        assertEquals(0.20, droop.rawCompressionM, 1e-12);
+        assertEquals(-0.20, droop.rawCompressionM, 1e-12);
         assertEquals(-0.08, droop.compressionM, 1e-12);
     }
 
