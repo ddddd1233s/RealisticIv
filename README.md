@@ -63,3 +63,12 @@ The update transformer now also places a read-only callback immediately after th
 The boundary snapshots now include the raw `motion` vector as well as MTS's axial/ground velocity fields and rotation/orientation angles. Comparing the pre-force, post-force and post-ground snapshots exposes the actual per-update motion-vector change across the stock ground-operation stage; the components remain MTS-native and are not relabeled as m/s or SI accelerations.
 
 A `MtsVehicleKinematicsDelta` helper now computes the component-wise difference between the post-force and post-ground snapshots. `MtsPhysicsHook.getLatestGroundOperationDelta(entity)` exposes the measured motion, axial/ground velocity and rotation/orientation changes across the stock ground-operation stage. These are same-update MTS-native deltas, not SI accelerations or a force estimate; they provide an empirical boundary for the later replacement adapter without modifying the vehicle.
+
+
+## Guarded MTS ground-operation replacement
+
+The transformer now checks `MtsPhysicsHook.shouldRunStockGroundOperations()` immediately before the MTS `performGroundOperations()` call. The default dispatcher has no replacement registered and therefore always allows stock MTS physics to run.
+
+A server-side integration can register an implementation of `MtsGroundOperationOverride` through `MtsGroundOperationDispatcher.register(...)`. The implementation must apply the complete replacement for braking, lateral grip/skid, and steering/yaw, then return `true` only after successful application. Returning `false`, throwing an exception, running on a client, or having no registered implementation leaves the stock MTS call enabled.
+
+This is deliberately fail-safe. RealisticIV does not register a replacement automatically, and the current solver is not yet wired to this contract. Do not register a partial implementation: skipping the MTS method also skips its complete ground-operation behavior. The post-ground telemetry callback remains at the same update boundary and observes either the successful replacement result or stock MTS result.
