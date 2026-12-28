@@ -44,6 +44,7 @@ public class MtsGroundContactReaderTest {
         for (int i = 0; i < empty.length; i++) {
             assertEquals(i, empty[i].cornerIndex);
             assertFalse(empty[i].pointValid);
+            assertFalse(empty[i].airborne);
             assertFalse(empty[i].isUsableGroundContact());
         }
     }
