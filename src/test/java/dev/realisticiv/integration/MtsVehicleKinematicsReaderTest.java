@@ -25,6 +25,7 @@ public class MtsVehicleKinematicsReaderTest {
         public double currentMass = 1250.0;
         public double axialVelocity = 4.5;
         public Point headingVector = new Point(0.0, 0.0, 1.0);
+        public Point sideVector = new Point(1.0, 0.0, 0.0);
         public Orientation orientation = new Orientation();
         public Point motion = new Point(0.25, 0.5, 0.75);
         public double getMass() { return 1300.0; }
@@ -44,6 +45,7 @@ public class MtsVehicleKinematicsReaderTest {
         assertEquals(4.5, state.axialVelocity, 0.0);
         assertEquals(5.25, state.groundVelocity, 0.0);
         assertEquals(1.0, state.headingZ, 0.0);
+        assertEquals(1.0, state.sideX, 0.0);
         assertEquals(11.0, state.rotationAngleX, 0.0);
         assertEquals(22.0, state.rotationAngleY, 0.0);
         assertEquals(33.0, state.rotationAngleZ, 0.0);
