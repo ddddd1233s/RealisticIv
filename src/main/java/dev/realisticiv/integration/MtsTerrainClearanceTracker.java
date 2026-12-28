@@ -17,6 +17,12 @@ public final class MtsTerrainClearanceTracker {
     private final double[] previousTime = {
             Double.NaN, Double.NaN, Double.NaN, Double.NaN
     };
+    private final double[] previousNormalDistance = {
+            Double.NaN, Double.NaN, Double.NaN, Double.NaN
+    };
+    private final double[] previousNormalTime = {
+            Double.NaN, Double.NaN, Double.NaN, Double.NaN
+    };
 
     public static final class Corner {
         public final int cornerIndex;
@@ -25,15 +31,28 @@ public final class MtsTerrainClearanceTracker {
         public final double distanceM;
         public final double rateMps;
         public final double sampleDtSeconds;
+        /** Signed distance projected onto the block-face normal; independent of vertical clearance. */
+        public final boolean normalDistanceValid;
+        public final double normalDistanceM;
+        public final boolean normalRateValid;
+        public final double normalRateMps;
+        public final double normalSampleDtSeconds;
 
         private Corner(int index, boolean valid, boolean rateValid,
-                double distanceM, double rateMps, double sampleDtSeconds) {
+                double distanceM, double rateMps, double sampleDtSeconds,
+                boolean normalDistanceValid, double normalDistanceM,
+                boolean normalRateValid, double normalRateMps, double normalSampleDtSeconds) {
             this.cornerIndex = index;
             this.valid = valid;
             this.rateValid = rateValid;
             this.distanceM = distanceM;
             this.rateMps = rateMps;
             this.sampleDtSeconds = sampleDtSeconds;
+            this.normalDistanceValid = normalDistanceValid;
+            this.normalDistanceM = normalDistanceM;
+            this.normalRateValid = normalRateValid;
+            this.normalRateMps = normalRateMps;
+            this.normalSampleDtSeconds = normalSampleDtSeconds;
         }
     }
 
@@ -69,6 +88,8 @@ public final class MtsTerrainClearanceTracker {
             if (!finite(distance)) {
                 previousDistance[i] = Double.NaN;
                 previousTime[i] = Double.NaN;
+                previousNormalDistance[i] = Double.NaN;
+                previousNormalTime[i] = Double.NaN;
                 result[i] = invalid(i);
                 continue;
             }
@@ -80,10 +101,30 @@ public final class MtsTerrainClearanceTracker {
                     && dt <= MAX_SAMPLE_GAP_SECONDS;
             double rate = rateValid
                     ? (distance - previousDistance[i]) / dt : Double.NaN;
-            result[i] = new Corner(i, true, rateValid, distance, rate,
-                    rateValid ? dt : Double.NaN);
             previousDistance[i] = distance;
             previousTime[i] = timestampSeconds;
+
+            double normalDistance = contact.normalDistanceValid
+                    ? contact.probeToTerrainNormalDistanceM : Double.NaN;
+            boolean normalValid = finite(normalDistance);
+            double normalDt = timestampSeconds - previousNormalTime[i];
+            boolean normalRateValid = normalValid
+                    && finite(previousNormalDistance[i])
+                    && finite(previousNormalTime[i])
+                    && normalDt >= MIN_SAMPLE_GAP_SECONDS
+                    && normalDt <= MAX_SAMPLE_GAP_SECONDS;
+            double normalRate = normalRateValid
+                    ? (normalDistance - previousNormalDistance[i]) / normalDt : Double.NaN;
+            result[i] = new Corner(i, true, rateValid, distance, rate,
+                    rateValid ? dt : Double.NaN, normalValid, normalDistance,
+                    normalRateValid, normalRate, normalRateValid ? normalDt : Double.NaN);
+            if (normalValid) {
+                previousNormalDistance[i] = normalDistance;
+                previousNormalTime[i] = timestampSeconds;
+            } else {
+                previousNormalDistance[i] = Double.NaN;
+                previousNormalTime[i] = Double.NaN;
+            }
         }
         return new Snapshot(timestampSeconds, result);
     }
@@ -92,12 +133,15 @@ public final class MtsTerrainClearanceTracker {
         for (int i = 0; i < 4; i++) {
             previousDistance[i] = Double.NaN;
             previousTime[i] = Double.NaN;
+            previousNormalDistance[i] = Double.NaN;
+            previousNormalTime[i] = Double.NaN;
         }
     }
 
     private static Corner invalid(int index) {
         return new Corner(index, false, false,
-                Double.NaN, Double.NaN, Double.NaN);
+                Double.NaN, Double.NaN, Double.NaN,
+                false, Double.NaN, false, Double.NaN, Double.NaN);
     }
 
     private static boolean finite(double value) {
