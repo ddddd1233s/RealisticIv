@@ -1,10 +1,9 @@
 package dev.realisticiv.integration;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 /**
- * Read-only snapshot of MTS chassis state at the pre-force boundary.
+ * Read-only snapshot of MTS chassis state at a vehicle-update boundary.
  * Values retain MTS-native units and axis labels; no SI or yaw/pitch/roll
  * interpretation is imposed without runtime/bytecode verification.
  */
@@ -17,13 +16,15 @@ public final class MtsVehicleKinematicsReader {
         public final double headingX, headingY, headingZ;
         public final double rotationAngleX, rotationAngleY, rotationAngleZ;
         public final double orientationAngleX, orientationAngleY, orientationAngleZ;
+        public final double motionX, motionY, motionZ;
 
         private Snapshot(double reportedMass, double currentMass,
                          double axialVelocity, double groundVelocity,
                          double headingX, double headingY, double headingZ,
                          double rotationAngleX, double rotationAngleY, double rotationAngleZ,
                          double orientationAngleX, double orientationAngleY,
-                         double orientationAngleZ) {
+                         double orientationAngleZ,
+                         double motionX, double motionY, double motionZ) {
             this.reportedMass = reportedMass;
             this.currentMass = currentMass;
             this.axialVelocity = axialVelocity;
@@ -35,6 +36,7 @@ public final class MtsVehicleKinematicsReader {
             this.orientationAngleX = orientationAngleX;
             this.orientationAngleY = orientationAngleY;
             this.orientationAngleZ = orientationAngleZ;
+            this.motionX = motionX; this.motionY = motionY; this.motionZ = motionZ;
         }
     }
 
@@ -46,6 +48,7 @@ public final class MtsVehicleKinematicsReader {
         Object heading = field(vehicle.getClass(), "headingVector").get(vehicle);
         Object rotation = field(vehicle.getClass(), "rotation").get(vehicle);
         Object orientation = field(vehicle.getClass(), "orientation").get(vehicle);
+        Object motion = field(vehicle.getClass(), "motion").get(vehicle);
         Object rotationAngles = field(rotation.getClass(), "angles").get(rotation);
         Object orientationAngles = field(orientation.getClass(), "angles").get(orientation);
 
@@ -56,7 +59,8 @@ public final class MtsVehicleKinematicsReader {
                 coordinate(heading, "x"), coordinate(heading, "y"), coordinate(heading, "z"),
                 coordinate(rotationAngles, "x"), coordinate(rotationAngles, "y"),
                 coordinate(rotationAngles, "z"), coordinate(orientationAngles, "x"),
-                coordinate(orientationAngles, "y"), coordinate(orientationAngles, "z"));
+                coordinate(orientationAngles, "y"), coordinate(orientationAngles, "z"),
+                coordinate(motion, "x"), coordinate(motion, "y"), coordinate(motion, "z"));
     }
 
     private static double coordinate(Object point, String axis)
