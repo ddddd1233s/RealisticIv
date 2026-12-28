@@ -21,6 +21,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelSolverInputAdapter.AdaptedWheels> SOLVER_WHEELS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelSolverInputAdapter.AdaptedWheels>());
+    private static final Map<Entity, MtsChassisVelocityAdapter.Velocity> CHASSIS_VELOCITY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsChassisVelocityAdapter.Velocity>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -49,7 +52,10 @@ public final class MtsPhysicsHook {
             SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(corners));
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
-            if (kinematics != null) KINEMATICS.put(vehicle, kinematics);
+            if (kinematics != null) {
+                KINEMATICS.put(vehicle, kinematics);
+                CHASSIS_VELOCITY.put(vehicle, MtsChassisVelocityAdapter.adapt(kinematics));
+            }
 
             int contactCount = 0;
             MtsWheelContactReader.CornerContact first = null;
@@ -124,6 +130,11 @@ public final class MtsPhysicsHook {
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
         return KINEMATICS.get(vehicle);
+    }
+
+    /** Signed chassis-local velocity derived from MTS motion and its heading/side basis. */
+    public static MtsChassisVelocityAdapter.Velocity getLatestChassisVelocity(Entity vehicle) {
+        return CHASSIS_VELOCITY.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestPostGroundKinematics(Entity vehicle) {
