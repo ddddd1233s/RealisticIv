@@ -192,3 +192,6 @@ The terrain bridge now resolves a signed world-axis unit normal from the MTS hit
 ### Terrain-normal clearance geometry
 
 Each accepted block-ray hit now exposes a second signed geometric clearance: the probe-to-hit displacement projected onto the resolved signed block-face normal. It is valid only when the hit coordinate unambiguously identifies one of the six block faces; ambiguous faces keep the normal clearance invalid/NaN. The earlier world-vertical clearance remains available and unchanged. This normal-projected distance is a block-face geometric measurement, not suspension travel, tire deflection, or spring compression; it is not wired into the solver.
+
+
+The clearance tracker now maintains two independent per-corner time series: world-vertical probe clearance and signed probe clearance projected onto the resolved block-face normal. Each series has its own validity and rate fields and its own history. An ambiguous face normal invalidates only the normal-projected series; it does not discard a valid vertical clearance sample. Both rates retain the same bounded timestep and reseeding rules. These remain geometric diagnostics, not suspension travel or damper velocity.
