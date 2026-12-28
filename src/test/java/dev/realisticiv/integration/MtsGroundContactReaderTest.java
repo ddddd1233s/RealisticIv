@@ -8,10 +8,10 @@ public class MtsGroundContactReaderTest {
     @Test
     public void preservesStableCornerSlotsAndLocalProbeCoordinates() {
         MtsGroundContactReader.CornerContact[] contacts = {
-                MtsGroundContactReader.fromValues(0, -1, -0.5, 2, true, false, false, true, false, 0),
+                MtsGroundContactReader.fromValues(0, -1, -0.5, 2, true, false, false, true, false, false, false, false, false, 0),
                 MtsGroundContactReader.fromValues(1, 1, -0.5, 2, true, false, false, true, false, 0),
                 MtsGroundContactReader.fromValues(2, -1, -0.5, -2, false, true, false, false, false, 0),
-                MtsGroundContactReader.fromValues(3, 1, -0.5, -2, true, false, true, false, true, 0.2)
+                MtsGroundContactReader.fromValues(3, 1, -0.5, -2, true, false, true, false, true, false, false, 0.2)
         };
 
         assertEquals(0, contacts[0].cornerIndex);
@@ -27,7 +27,7 @@ public class MtsGroundContactReaderTest {
     @Test
     public void zeroSentinelAndNonFiniteCoordinatesAreNotValidPoints() {
         MtsGroundContactReader.CornerContact zero =
-                MtsGroundContactReader.fromValues(0, 0, 0, 0, true, false, false, true, false, 0);
+                MtsGroundContactReader.fromValues(0, 0, 0, 0, true, false, false, true, false, false, false, 0);
         MtsGroundContactReader.CornerContact nan =
                 MtsGroundContactReader.fromValues(1, Double.NaN, -1, 2, true, false, false, true, false, 0);
 
@@ -35,6 +35,21 @@ public class MtsGroundContactReaderTest {
         assertFalse(nan.pointValid);
         assertFalse(zero.isUsableGroundContact());
         assertFalse(nan.isUsableGroundContact());
+    }
+
+    @Test
+    public void liquidAndEntityContactsAreNotTireRoadContacts() {
+        MtsGroundContactReader.CornerContact liquid =
+                MtsGroundContactReader.fromValues(0, 1, -1, 2,
+                        true, false, false, true, false, false, true, 0.3);
+        MtsGroundContactReader.CornerContact entity =
+                MtsGroundContactReader.fromValues(1, 1, -1, 2,
+                        true, false, false, true, false, true, false, 0);
+
+        assertFalse(liquid.isUsableGroundContact());
+        assertTrue(liquid.usingLiquidBoxes);
+        assertFalse(entity.isUsableGroundContact());
+        assertTrue(entity.contactedEntity);
     }
 
     @Test
