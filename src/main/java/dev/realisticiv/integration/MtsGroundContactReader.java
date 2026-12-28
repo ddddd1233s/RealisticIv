@@ -59,7 +59,7 @@ public final class MtsGroundContactReader {
         CornerContact[] result = new CornerContact[4];
         for (int i = 0; i < result.length; i++) {
             result[i] = fromValues(i, Double.NaN, Double.NaN, Double.NaN,
-                    false, true, false, false, false, Double.NaN);
+                    false, false, false, false, false, Double.NaN);
         }
         return result;
     }
