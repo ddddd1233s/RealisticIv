@@ -18,6 +18,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelContactReader.CornerContact[]> LATEST =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelContactReader.CornerContact[]>());
+    private static final Map<Entity, MtsGroundContactReader.CornerContact[]> GROUND_CONTACTS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsGroundContactReader.CornerContact[]>());
     private static final Map<Entity, MtsWheelSolverInputAdapter.AdaptedWheels> SOLVER_WHEELS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelSolverInputAdapter.AdaptedWheels>());
@@ -158,6 +161,15 @@ public final class MtsPhysicsHook {
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS post-ground telemetry capture failed; original physics is unchanged.", error);
         }
+    }
+
+    /**
+     * Latest MTS ground-box state. Probe coordinates are vehicle-local lower
+     * box points; flags are stock collision state, not suspension compression.
+     */
+    public static MtsGroundContactReader.CornerContact[] getLatestGroundContacts(Entity vehicle) {
+        MtsGroundContactReader.CornerContact[] contacts = GROUND_CONTACTS.get(vehicle);
+        return contacts == null ? MtsGroundContactReader.emptyCorners() : contacts.clone();
     }
 
     /** Latest world-space wheel reference geometry; not tire contact-patch geometry. */
