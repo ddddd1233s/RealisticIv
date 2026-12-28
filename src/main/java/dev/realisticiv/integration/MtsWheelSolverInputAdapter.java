@@ -3,22 +3,25 @@ package dev.realisticiv.integration;
 import dev.realisticiv.physics.FourWheelSolver;
 
 /**
- * Conservative bridge from MTS 24.0.0 wheel telemetry to the SI solver DTOs.
+ * Conservative bridge from MTS 24.0.0 wheel telemetry to SI solver DTOs.
  *
- * Only wheel radius and angular speed have verified conversions. MTS does not
- * expose suspension compression, slip ratio/angle, or a dimensionless tire
- * friction coefficient through the values read here. Those inputs therefore
- * remain neutral and tire grip is zero: this adapter cannot accidentally
- * inject guessed forces into the replacement solver.
+ * MTS PartGroundDevice.angularVelocity is a kinematic animation value derived
+ * from chassis ground speed. It is retained only as a diagnostic tread-speed
+ * estimate and is NEVER copied into the independent solver wheel-spin state.
+ * Physical wheel angular velocity must come from WheelSpinState.
  *
- * Corner order is FL, FR, RL, RR. Position axes are intentionally not mapped
- * until the MTS local coordinate convention has been validated in-game.
+ * MTS does not expose suspension compression, tire slip, or a dimensionless
+ * tire friction coefficient through the values read here. Those inputs remain
+ * neutral and tire grip is zero to prevent guessed forces.
+ *
+ * Corner order is FL, FR, RL, RR. Position axes are not mapped until the MTS
+ * local coordinate convention has been validated in-game.
  */
 public final class MtsWheelSolverInputAdapter {
     public static final class AdaptedWheels {
         public final FourWheelSolver.WheelConfig[] configs;
         public final FourWheelSolver.WheelInput[] inputs;
-        /** Wheel-tread linear speed (m/s); NaN where contact kinematics are invalid. */
+        /** Diagnostic MTS animation-derived tread speed, not physical wheel spin. */
         public final double[] wheelCircumferentialSpeedMps;
 
         private AdaptedWheels(FourWheelSolver.WheelConfig[] configs,
@@ -47,13 +50,16 @@ public final class MtsWheelSolverInputAdapter {
             FourWheelSolver.WheelConfig config = new FourWheelSolver.WheelConfig();
             FourWheelSolver.WheelInput input = new FourWheelSolver.WheelInput();
             double radius = corner.getWheelRadiusMeters();
-            double omega = corner.getAngularVelocityRadPerSecond();
-            boolean valid = corner.contactCount > 0 && finitePositive(radius)
-                    && finite(omega);
+            double animationOmega = corner.getAngularVelocityRadPerSecond();
+            boolean hasContact = corner.contactCount > 0 && finitePositive(radius);
             config.wheelRadiusM = finitePositive(radius) ? radius : config.wheelRadiusM;
-            input.inContact = valid;
-            input.wheelAngularVelocityRadps = valid ? omega : 0.0;
-            circumferentialSpeeds[i] = valid ? radius * omega : Double.NaN;
+            input.inContact = hasContact;
+
+            // Deliberately neutral: never seed physical wheel spin from MTS animation.
+            input.wheelAngularVelocityRadps = 0.0;
+            circumferentialSpeeds[i] = hasContact && finite(animationOmega)
+                    ? radius * animationOmega : Double.NaN;
+
             // Do not infer mu from MTS motive/lateral friction accumulators.
             input.surfaceGrip = 0.0;
             // Slip and suspension state are unknown; zero is a neutral diagnostic value.
