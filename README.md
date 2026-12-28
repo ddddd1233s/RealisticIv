@@ -272,3 +272,12 @@ Planar collision normals are normalized with scale-first arithmetic, so large fi
 ## Four-wheel solver derived-value bounds
 
 The four-wheel solver now checks every force, torque, load, force-circle magnitude, chassis-frame projection, wheel angular acceleration, and aggregate force/moment after arithmetic. Non-finite telemetry and configuration values continue to use the documented neutral fallback; however, finite extreme inputs that produce an unrepresentable derived value now fail the solve with an `IllegalArgumentException` naming the failed quantity. This prevents a solver result containing infinity or NaN from escaping after arithmetic overflow. Regression tests cover spring/damper products, combined tire-force magnitude, wheel yaw moment, and aggregate normal load. This is numerical fault containment only; it does not calibrate the tire model or activate the solver in the live MTS path.
+
+
+## Transactional physics integration steps
+
+Both `PhysicsEngine.step()` and `stepWithWheels()` now sanitize and integrate a private working copy of `VehicleState`. Derived values that become non-finite during force, acceleration, velocity, position, or yaw calculations reject the step with `IllegalArgumentException`. The caller's state is committed only after the complete integration succeeds; on failure, neither partial motion nor input sanitization is published. A successful step still commits the sanitized parameters together with the new dynamic state.
+
+The wheel path also leaves the vehicle state unchanged if the four-wheel solver rejects malformed inputs or an unrepresentable result. This transaction boundary covers these two integration methods; the separate collision impulse API retains its own existing behavior. Regression tests cover overflow rollback, solver-input rejection, preservation of unsanitized state on failure, and successful commit behavior.
+
+This protects the local physics state from partial updates. It does not add persistence/network transactions or activate the solver in the live MTS movement path.
