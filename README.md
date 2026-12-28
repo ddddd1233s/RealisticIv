@@ -267,3 +267,8 @@ Suspension travel now rejects a non-finite raw compression or damper velocity be
 ## Collision impulse numerical bounds
 
 Planar collision normals are normalized with scale-first arithmetic, so large finite normal components do not overflow during length calculation. The impulse response is evaluated directly as a velocity change (mass cancels), avoiding an unnecessary intermediate impulse magnitude. Candidate velocities are validated before either component is committed; an unrepresentable response is ignored without partially changing chassis velocity. This remains a planar normal-impulse primitive, not a full rigid-body contact solver.
+
+
+## Four-wheel solver derived-value bounds
+
+The four-wheel solver now checks every force, torque, load, force-circle magnitude, chassis-frame projection, wheel angular acceleration, and aggregate force/moment after arithmetic. Non-finite telemetry and configuration values continue to use the documented neutral fallback; however, finite extreme inputs that produce an unrepresentable derived value now fail the solve with an `IllegalArgumentException` naming the failed quantity. This prevents a solver result containing infinity or NaN from escaping after arithmetic overflow. Regression tests cover spring/damper products, combined tire-force magnitude, wheel yaw moment, and aggregate chassis force. This is numerical fault containment only; it does not calibrate the tire model or activate the solver in the live MTS path.
