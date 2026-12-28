@@ -200,3 +200,7 @@ The clearance tracker now maintains two independent per-corner time series: worl
 ### Terrain telemetry invalidation
 
 Terrain-hit and clearance caches are now invalidated when a pre-force sample cannot be completed, when vehicle geometry or kinematics are unavailable, or when the reflective MTS block-ray query fails. The per-corner clearance histories are explicitly broken at that boundary, so consumers cannot mistake a previous tick's hit for current contact and the next valid sample seeds a fresh rate instead of spanning an unobserved interval. This is still read-only telemetry; it does not alter stock MTS movement or suspension behavior.
+
+### Terrain-normal test fixture correction
+
+The normal-clearance test fixture now places the ray hit at the upper face of the declared block cell (block Y=-2, hit Y=-1). This keeps the fixture's face axis, block coordinates, and signed outward normal geometrically consistent.
