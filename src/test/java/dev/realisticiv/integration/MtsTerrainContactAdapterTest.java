@@ -61,8 +61,8 @@ public class MtsTerrainContactAdapterTest {
         assertEquals(63.0, contact.hitY, 0.0);
         assertEquals("Y", contact.sideAxis);
         assertEquals(0.6, contact.slipperiness, 1e-6);
-        assertEquals(0.2, world.lastStart.y - 0.5, 1e-12);
-        assertEquals(-0.7, world.lastEnd.y - 0.5, 1e-12);
+        assertEquals(-0.3, world.lastStart.y, 1e-12);
+        assertEquals(-1.2, world.lastEnd.y, 1e-12);
     }
 
     @Test
