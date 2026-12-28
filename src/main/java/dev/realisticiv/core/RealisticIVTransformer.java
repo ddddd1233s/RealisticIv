@@ -7,6 +7,8 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -32,6 +34,7 @@ public final class RealisticIVTransformer implements IClassTransformer {
             new ClassReader(basicClass).accept(classNode, 0);
             boolean forceHookInjected = false;
             boolean groundHookInjected = false;
+            LabelNode groundSkipLabel = null;
 
             for (MethodNode method : classNode.methods) {
                 if (!"update".equals(method.name) || !"()V".equals(method.desc)) continue;
@@ -54,12 +57,22 @@ public final class RealisticIVTransformer implements IClassTransformer {
                                 "afterMtsForces", "(Ljava/lang/Object;)V", false));
                         method.instructions.insert(instruction, after);
                         forceHookInjected = true;
-                    } else if ("performGroundOperations".equals(call.name)
-                            && !groundHookInjected) {
+                    } else if ("performGroundOperations".equals(call.name) && groundSkipLabel == null) {
+                        // Default dispatcher returns true, preserving stock MTS behavior.
+                        // A registered replacement may suppress the original call only on success.
+                        groundSkipLabel = new LabelNode();
+                        InsnList guard = new InsnList();
+                        guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                        guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
+                                "shouldRunStockGroundOperations", "(Ljava/lang/Object;)Z", false));
+                        guard.add(new JumpInsnNode(Opcodes.IFEQ, groundSkipLabel));
+                        method.instructions.insertBefore(instruction, guard);
+
                         InsnList afterGround = new InsnList();
                         afterGround.add(new VarInsnNode(Opcodes.ALOAD, 0));
                         afterGround.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
                                 "afterMtsGroundOperations", "(Ljava/lang/Object;)V", false));
+                        afterGround.add(groundSkipLabel);
                         method.instructions.insert(instruction, afterGround);
                         groundHookInjected = true;
                     }
@@ -80,7 +93,7 @@ public final class RealisticIVTransformer implements IClassTransformer {
             classNode.accept(writer);
             MtsTransformerStatus.markInstalled();
             System.out.println("[RealisticIV] Installed MTS pre/post-force hooks"
-                    + (groundHookInjected ? " and post-ground hook." : "."));
+                    + (groundHookInjected ? " and guarded ground-operation hook." : "."));
             return writer.toByteArray();
         } catch (Throwable error) {
             System.err.println("[RealisticIV] Could not transform MTS vehicle update; "
