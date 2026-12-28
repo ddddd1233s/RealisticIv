@@ -58,4 +58,53 @@ public class WheelSpinStateTest {
     public void rejectsInvalidRadiusWhenSeeding() {
         new WheelSpinState().seedRolling(1.0, 0.0);
     }
+
+    @Test
+    public void overflowingRollingSeedIsRejectedWithoutChangingState() {
+        WheelSpinState wheel = new WheelSpinState(3.0);
+        try {
+            wheel.seedRolling(Double.MAX_VALUE, Double.MIN_VALUE);
+            fail("Expected overflowing seed to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(3.0, wheel.getAngularVelocityRadps(), 0.0);
+        }
+    }
+
+    @Test
+    public void overflowingCombinedTorqueIsRejectedWithoutChangingState() {
+        assertStepRejectedWithoutMutation(new WheelSpinState(4.0),
+                Double.MAX_VALUE, 0.0, Double.MAX_VALUE, 1.0, 0.1);
+    }
+
+    @Test
+    public void overflowingAccelerationIsRejectedWithoutChangingState() {
+        assertStepRejectedWithoutMutation(new WheelSpinState(4.0),
+                Double.MAX_VALUE, 0.0, 0.0, Double.MIN_VALUE, 1.0);
+    }
+
+    @Test
+    public void overflowingAngularVelocityDeltaIsRejectedWithoutChangingState() {
+        assertStepRejectedWithoutMutation(new WheelSpinState(4.0),
+                Double.MAX_VALUE, 0.0, 0.0, 1.0, 2.0);
+    }
+
+    @Test
+    public void overflowingNextAngularVelocityIsRejectedWithoutChangingState() {
+        assertStepRejectedWithoutMutation(new WheelSpinState(Double.MAX_VALUE),
+                Double.MAX_VALUE, 0.0, 0.0, 1.0, 1.0);
+    }
+
+    private static void assertStepRejectedWithoutMutation(WheelSpinState wheel,
+            double driveTorqueNm, double brakeTorqueNm, double roadReactionTorqueNm,
+            double inertiaKgM2, double dtSeconds) {
+        double before = wheel.getAngularVelocityRadps();
+        try {
+            wheel.step(driveTorqueNm, brakeTorqueNm, roadReactionTorqueNm,
+                    inertiaKgM2, dtSeconds);
+            fail("Expected non-finite integration result to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(before, wheel.getAngularVelocityRadps(), 0.0);
+        }
+    }
+
 }
