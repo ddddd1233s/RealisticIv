@@ -24,6 +24,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsChassisVelocityAdapter.Velocity> CHASSIS_VELOCITY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsChassisVelocityAdapter.Velocity>());
+    private static final Map<Entity, MtsWheelSpeedMismatchTelemetry> WHEEL_SPEED_MISMATCH =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsWheelSpeedMismatchTelemetry>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -54,7 +57,12 @@ public final class MtsPhysicsHook {
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) {
                 KINEMATICS.put(vehicle, kinematics);
-                CHASSIS_VELOCITY.put(vehicle, MtsChassisVelocityAdapter.adapt(kinematics));
+                MtsChassisVelocityAdapter.Velocity velocity =
+                        MtsChassisVelocityAdapter.adapt(kinematics);
+                CHASSIS_VELOCITY.put(vehicle, velocity);
+                WHEEL_SPEED_MISMATCH.put(vehicle,
+                        MtsWheelSpeedMismatchTelemetry.calculate(
+                                SOLVER_WHEELS.get(vehicle), velocity));
             }
 
             int contactCount = 0;
@@ -135,6 +143,11 @@ public final class MtsPhysicsHook {
     /** Signed chassis-local velocity derived from MTS motion and its heading/side basis. */
     public static MtsChassisVelocityAdapter.Velocity getLatestChassisVelocity(Entity vehicle) {
         return CHASSIS_VELOCITY.get(vehicle);
+    }
+
+    /** Magnitude-only wheel/chassis speed comparison; diagnostic, never a tire-force input. */
+    public static MtsWheelSpeedMismatchTelemetry getLatestWheelSpeedMismatch(Entity vehicle) {
+        return WHEEL_SPEED_MISMATCH.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestPostGroundKinematics(Entity vehicle) {
