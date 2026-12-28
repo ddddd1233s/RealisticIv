@@ -111,4 +111,43 @@ public class MtsTerrainClearanceTrackerTest {
         world.hitY = -0.8;
         assertFalse(tracker.update(terrain(world), 3.1).getCorner(0).rateValid);
     }
+
+    @Test
+    public void computesIndependentNormalClearanceRate() throws Exception {
+        World world = new World();
+        MtsTerrainClearanceTracker tracker = new MtsTerrainClearanceTracker();
+        world.hitY = -0.7;
+        MtsTerrainClearanceTracker.Corner first =
+                tracker.update(terrain(world), 4.0).getCorner(0);
+        assertTrue(first.normalDistanceValid);
+        assertFalse(first.normalRateValid);
+        assertEquals(0.5, first.normalDistanceM, 1e-12);
+        world.hitY = -0.8;
+        MtsTerrainClearanceTracker.Corner second =
+                tracker.update(terrain(world), 4.1).getCorner(0);
+        assertTrue(second.normalRateValid);
+        assertEquals(0.1, second.normalSampleDtSeconds, 1e-9);
+        assertEquals(1.0, second.normalRateMps, 1e-9);
+    }
+
+    @Test
+    public void ambiguousNormalBreaksOnlyNormalHistory() throws Exception {
+        World world = new World();
+        MtsTerrainClearanceTracker tracker = new MtsTerrainClearanceTracker();
+        world.hitY = -0.7;
+        tracker.update(terrain(world), 5.0);
+        world.hitY = -1.5;
+        MtsTerrainClearanceTracker.Corner ambiguous =
+                tracker.update(terrain(world), 5.1).getCorner(0);
+        assertTrue(ambiguous.valid);
+        assertTrue(ambiguous.rateValid);
+        assertFalse(ambiguous.normalDistanceValid);
+        assertFalse(ambiguous.normalRateValid);
+        world.hitY = -1.6;
+        MtsTerrainClearanceTracker.Corner reseeded =
+                tracker.update(terrain(world), 5.2).getCorner(0);
+        assertTrue(reseeded.rateValid);
+        assertTrue(reseeded.normalDistanceValid);
+        assertFalse(reseeded.normalRateValid);
+    }
 }
