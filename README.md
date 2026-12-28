@@ -257,3 +257,8 @@ Tire-slip kinematics now rejects overflow in the derived wheel circumferential s
 ## Wheel-spin integration numerical bounds
 
 The independent wheel-spin state now validates the result of rolling initialization and every intermediate integration quantity: combined non-brake torque, net torque, angular acceleration, per-step angular-velocity change, and next angular velocity. A rejected overflow leaves the previous wheel state unchanged; the state is committed only after the candidate step is fully validated. Regression tests cover seed division overflow and overflow at each integration boundary, including the no-partial-mutation guarantee. This is numerical fault containment and does not establish calibrated drive/brake torque inputs or activate wheel spin in the live MTS path.
+
+
+## Suspension geometry numerical bounds
+
+Suspension travel now rejects a non-finite raw compression or damper velocity before advancing its sample history, so a failed extreme timestep cannot corrupt the next valid velocity measurement. Virtual mount-to-hub geometry uses scale-safe vector length and a direct orthogonal residual for lateral deviation, avoiding squared-magnitude overflow and cancellation. Invalid or unrepresentable hub displacement breaks history and forces the next valid sample to reseed. These are numerical safeguards for explicitly supplied geometry; they do not create a live MTS suspension sensor.
