@@ -165,3 +165,12 @@ The exact 24.0.0 JAR exposes terrain-query entry points on `AWrapperWorld`: `get
 The ground-box bytecode's `contactPoint` remains a local lower probe derived from the box center and height radius. Its `currentCollisionDepth` is used in the separate entity-overlap path; it is not a general block-terrain suspension measurement. Therefore neither value is promoted to measured suspension travel.
 
 This audit identifies a viable next data source for a terrain-contact stage: query a block hit along a validated wheel/suspension direction, then validate the returned hit position and face/normal against solid-block and liquid rules. It does **not** yet establish suspension displacement. The vehicle wheel reference point is still definition/parent-placement geometry, and the JAR does not expose a proven dynamic suspension-axis endpoint in the currently inspected fields. A terrain ray hit alone cannot distinguish rigid wheel mounting from actual suspension movement. The inspection workflow now archives the bytecode for `BlockHitResult` and `BoundingBoxHitResult` so their exact hit-position/face semantics can be verified before implementation.
+
+
+## MTS block-ray terrain contact bridge
+
+`MtsTerrainContactAdapter` now calls the exact 24.0.0 `AWrapperWorld.getBlockHit(start, end)` API for eligible solid ground-box probes. It locates the MTS world wrapper reflectively, casts a short world-down ray from just above each lower probe, and records the returned block position, hit position, face-axis token, and block slipperiness. Liquid and non-solid hits are rejected; misses, invalid probes, and non-ground candidates remain invalid. The ray length and start offset are explicit adapter parameters so vehicle-specific calibration can be tested without changing the solver.
+
+The exact-JAR API audit confirms that `BlockHitResult` contains `blockPosition`, `hitPosition`, and `side` fields. The side value is retained as an axis token; it is not promoted to an oriented world normal because the inspected result type does not itself encode a signed normal vector. Surface slipperiness is telemetry only and is not yet converted into tire grip.
+
+This bridge provides a real block-ray hit location for the eligible MTS probe ray, but it does **not** measure the wheel's suspension endpoint, tire contact patch, normal load, or suspension travel. It remains read-only and the stock MTS physics path is unchanged. The live wrapper lookup and ray behavior still require in-game validation against MTS 24.0.0.
