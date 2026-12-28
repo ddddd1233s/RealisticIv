@@ -86,16 +86,32 @@ public final class PhysicsEngine {
         if (s == null) throw new IllegalArgumentException("Vehicle state is required");
         s.clampInputs();
         if (!Double.isFinite(nx) || !Double.isFinite(nz)) return;
-        double len = Math.sqrt(nx * nx + nz * nz);
-        if (!Double.isFinite(len) || len < 1.0e-9) return;
-        nx /= len;
-        nz /= len;
-        double vn = s.vx * nx + s.vz * nz;
-        if (!Double.isFinite(vn) || vn >= 0.0) return;
+        // Scale first so large finite normals can be normalized without
+        // overflowing their squared magnitude.
+        double normalScale = Math.max(Math.abs(nx), Math.abs(nz));
+        if (normalScale == 0.0) return;
+        double scaledX = nx / normalScale;
+        double scaledZ = nz / normalScale;
+        double scaledLength = Math.hypot(scaledX, scaledZ);
+        if (!Double.isFinite(scaledLength) || scaledLength == 0.0) return;
+        nx = scaledX / scaledLength;
+        nz = scaledZ / scaledLength;
+
+        double normalVelocity = s.vx * nx + s.vz * nz;
+        if (!Double.isFinite(normalVelocity) || normalVelocity >= 0.0) return;
         double e = Double.isFinite(restitution)
                 ? VehicleState.clamp(restitution, 0.0, 1.0) : 0.0;
-        double impulse = -(1.0 + e) * vn * s.massKg;
-        s.vx += impulse * nx / s.massKg;
-        s.vz += impulse * nz / s.massKg;
+
+        // Mass cancels from impulse / mass. Computing the velocity change
+        // directly avoids an unnecessary impulse-magnitude overflow.
+        double velocityChange = -(1.0 + e) * normalVelocity;
+        double nextVx = s.vx + velocityChange * nx;
+        double nextVz = s.vz + velocityChange * nz;
+        // Treat an unrepresentable response as a rejected collision sample;
+        // never partially write a corrupted velocity into the vehicle state.
+        if (!Double.isFinite(velocityChange)
+                || !Double.isFinite(nextVx) || !Double.isFinite(nextVz)) return;
+        s.vx = nextVx;
+        s.vz = nextVz;
     }
 }
