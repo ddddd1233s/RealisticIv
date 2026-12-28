@@ -36,44 +36,45 @@ public class PhysicsEngineTransactionalStepTest {
     @Test
     public void basicStepRejectsOverflowWithoutPublishingAnyPartialOrSanitizedState() {
         VehicleState state = new VehicleState();
-        state.x = Double.MAX_VALUE;
-        state.vx = Double.MAX_VALUE;
+        state.z = Double.MAX_VALUE;
+        state.vz = Double.MAX_VALUE;
+        state.dragCoefficient = 0.0;
         state.massKg = Double.NaN;
         state.throttle = 0.75;
-        double originalX = state.x;
-        double originalVx = state.vx;
+        double originalZ = state.z;
+        double originalVz = state.vz;
         double originalMass = state.massKg;
 
         try {
             new PhysicsEngine().step(state);
             fail("unrepresentable position must reject the whole step");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("world X position"));
+            assertTrue(expected.getMessage().contains("world Z position"));
         }
 
-        assertStateUnchanged(state, originalX, 0.0, originalVx, 0.0,
+        assertStateUnchanged(state, 0.0, originalZ, 0.0, originalVz,
                 0.0, 0.0, originalMass, 0.75, Surface.ASPHALT);
     }
 
     @Test
     public void wheelStepRejectsOverflowWithoutPublishingPartialState() {
         VehicleState state = new VehicleState();
-        state.x = Double.MAX_VALUE;
-        state.vx = Double.MAX_VALUE;
+        state.z = Double.MAX_VALUE;
+        state.vz = Double.MAX_VALUE;
         state.massKg = Double.NaN;
         state.yawRate = 0.125;
-        double originalX = state.x;
-        double originalVx = state.vx;
+        double originalZ = state.z;
+        double originalVz = state.vz;
         double originalMass = state.massKg;
 
         try {
             new PhysicsEngine().stepWithWheels(state, configs(), noContacts());
             fail("unrepresentable position must reject the whole wheel step");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("world X position"));
+            assertTrue(expected.getMessage().contains("world Z position"));
         }
 
-        assertStateUnchanged(state, originalX, 0.0, originalVx, 0.0,
+        assertStateUnchanged(state, 0.0, originalZ, 0.0, originalVz,
                 0.0, 0.125, originalMass, 0.0, Surface.ASPHALT);
     }
 
