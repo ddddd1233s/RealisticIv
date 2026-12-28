@@ -38,4 +38,31 @@ public class ContactPointVelocityTest {
     public void rejectsNonFiniteInput() {
         ContactPointVelocity.calculate(Double.NaN,0,0,0,0,0,0,0,0,1,0,0,0,0,1);
     }
+
+    @Test
+    public void normalizesVeryLargeFiniteWheelAxesWithoutOverflow() {
+        ContactPointVelocity.Result r=ContactPointVelocity.calculate(
+                3,0,4, 0,0,0, 0,0,0, 1.0e308,0,1.0e308, 0,1.0e308,0);
+        assertEquals(3.0/Math.sqrt(2.0),r.longitudinalMetresPerSecond,1.0e-12);
+        assertEquals(0.0,r.lateralMetresPerSecond,1.0e-12);
+        assertTrue(Double.isFinite(r.worldXMetresPerSecond));
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsOverflowInAngularCrossOffset() {
+        ContactPointVelocity.calculate(0,0,0, 0,1.0e308,0, 0,0,1.0e308,
+                1,0,0, 0,0,1);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsOverflowInProjectedContactSpeed() {
+        ContactPointVelocity.calculate(1.0e308,0,1.0e308, 0,0,0, 0,0,0,
+                1,0,1, 0,0,1);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsAxisThatCannotBeRepresentedAsFiniteNorm() {
+        ContactPointVelocity.calculate(0,0,0,0,0,0,0,0,0,
+                Double.MAX_VALUE,Double.MAX_VALUE,Double.MAX_VALUE,0,0,1);
+    }
 }
