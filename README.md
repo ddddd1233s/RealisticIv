@@ -228,3 +228,7 @@ This is deliberately **not** wired to the current MTS wheel reference points or 
 ## Four-wheel solver input hardening
 
 The solver now neutralizes non-finite per-wheel configuration values as well as non-finite telemetry before they can contaminate tire forces, suspension loads, wheel acceleration, or chassis moments. In particular, invalid steering angles resolve to zero steer, and invalid spring/damper rates and tire stiffnesses contribute no force. Vehicle sprung mass and timestep remain strict required inputs and are rejected when non-finite or non-positive. Regression coverage exercises NaN/infinite steering, tire stiffness, spring/damper rates, and brake torque, and asserts finite outputs across all four corners. This is numerical fault containment; it does not validate physical parameter calibration or activate the solver in MTS.
+
+## Vehicle-state fault containment
+
+Before either planar physics step, `VehicleState.clampInputs()` now replaces non-finite position, velocity, yaw, and yaw-rate values with a stationary/zero fallback. Invalid physical parameters are restored to documented baseline defaults, while finite but out-of-range controls and positive-only parameters are bounded. This prevents corrupted state from propagating NaN/Infinity through integration. Regression tests cover corrupted dynamic state, every tunable scalar, bounded controls, and a complete physics step. The fallback is a numerical safety net, not a substitute for validating upstream MTS telemetry or tuning a vehicle's physical parameters.
