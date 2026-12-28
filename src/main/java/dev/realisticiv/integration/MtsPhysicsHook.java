@@ -42,6 +42,12 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsTerrainContactAdapter.Snapshot> TERRAIN_CONTACTS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsTerrainContactAdapter.Snapshot>());
+    private static final Map<Entity, MtsTerrainClearanceTracker> TERRAIN_CLEARANCE_TRACKERS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsTerrainClearanceTracker>());
+    private static final Map<Entity, MtsTerrainClearanceTracker.Snapshot> TERRAIN_CLEARANCE =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsTerrainClearanceTracker.Snapshot>());
     private static final Set<Entity> TERRAIN_QUERY_REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
     private static final Map<Entity, MtsVehicleGeometryAdapter.Snapshot> VEHICLE_GEOMETRY =
@@ -92,8 +98,19 @@ public final class MtsPhysicsHook {
                     GROUND_CONTACT_GEOMETRY.put(vehicle, groundGeometry);
                     try {
                         Object mtsWorld = MtsTerrainContactAdapter.findWorldWrapper(vehicle);
-                        TERRAIN_CONTACTS.put(vehicle,
-                                MtsTerrainContactAdapter.query(mtsWorld, groundGeometry));
+                        MtsTerrainContactAdapter.Snapshot terrain =
+                                MtsTerrainContactAdapter.query(mtsWorld, groundGeometry);
+                        TERRAIN_CONTACTS.put(vehicle, terrain);
+                        MtsTerrainClearanceTracker tracker;
+                        synchronized (TERRAIN_CLEARANCE_TRACKERS) {
+                            tracker = TERRAIN_CLEARANCE_TRACKERS.get(vehicle);
+                            if (tracker == null) {
+                                tracker = new MtsTerrainClearanceTracker();
+                                TERRAIN_CLEARANCE_TRACKERS.put(vehicle, tracker);
+                            }
+                        }
+                        TERRAIN_CLEARANCE.put(vehicle, tracker.update(
+                                terrain, vehicle.world.getTotalWorldTime() / 20.0));
                     } catch (ReflectiveOperationException | RuntimeException terrainError) {
                         synchronized (TERRAIN_QUERY_REPORTED) {
                             if (TERRAIN_QUERY_REPORTED.add(vehicle)) {
@@ -209,6 +226,11 @@ public final class MtsPhysicsHook {
     /** Latest verified solid-block ray hits below eligible ground probes; not suspension travel. */
     public static MtsTerrainContactAdapter.Snapshot getLatestTerrainContacts(Entity vehicle) {
         return TERRAIN_CONTACTS.get(vehicle);
+    }
+
+    /** Per-corner change rate of probe-to-terrain clearance; diagnostic, not suspension velocity. */
+    public static MtsTerrainClearanceTracker.Snapshot getLatestTerrainClearance(Entity vehicle) {
+        return TERRAIN_CLEARANCE.get(vehicle);
     }
 
     /** Latest world-space wheel reference geometry; not tire contact-patch geometry. */
