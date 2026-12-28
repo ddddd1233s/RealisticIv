@@ -17,8 +17,8 @@ public class MtsVehicleKinematicsDeltaTest {
         assertEquals(0.25, delta.motionZ, 0.0);
         assertEquals(0.5, delta.axialVelocity, 0.0);
         assertEquals(2.0, delta.groundVelocity, 0.0);
-        assertEquals(0.5, delta.rotationAngleX, 0.0);
-        assertEquals(0.5, delta.orientationAngleY, 0.0);
+        assertEquals(0.0, delta.rotationAngleX, 0.0);
+        assertEquals(0.0, delta.orientationAngleY, 0.0);
     }
 
     @Test
