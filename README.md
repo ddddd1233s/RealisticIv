@@ -281,3 +281,10 @@ Both `PhysicsEngine.step()` and `stepWithWheels()` now sanitize and integrate a 
 The wheel path also leaves the vehicle state unchanged if the four-wheel solver rejects malformed inputs or an unrepresentable result. This transaction boundary covers these two integration methods; the separate collision impulse API retains its own existing behavior. Regression tests cover overflow rollback, solver-input rejection, preservation of unsanitized state on failure, and successful commit behavior.
 
 This protects the local physics state from partial updates. It does not add persistence/network transactions or activate the solver in the live MTS movement path.
+
+
+## MTS telemetry freshness and fail-closed invalidation
+
+The update hook now removes cached pre-force snapshots when a required capture fails or chassis kinematics are unavailable. This includes wheel contacts, conservative solver inputs, chassis velocity, basis-derived angular velocity history, wheel-speed diagnostics, wheel geometry, ground-probe geometry, and terrain-contact/clearance data. If only wheel geometry is unavailable, the geometry and terrain snapshots are cleared while independently valid chassis telemetry is retained.
+
+Post-force and post-ground capture failures now clear their respective cached snapshots instead of leaving a previous update's values visible. This prevents diagnostic consumers from treating stale telemetry as a current-tick measurement after reflection/API failures. The change is fail-closed telemetry handling only: it does not activate the replacement solver or alter stock MTS movement.
