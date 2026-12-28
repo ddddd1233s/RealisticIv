@@ -27,11 +27,11 @@ public class MtsTerrainContactAdapterTest {
         boolean solid = true;
         boolean miss;
         Axis axis = Axis.Y;
-        Point hitPosition = new Point(4.25, 64.0, 8.5);
+        Point hitPosition = new Point(4.25, -1.0, 8.5);
         Point lastStart, lastEnd;
         public Hit getBlockHit(Point start, Point end) {
             lastStart=start; lastEnd=end;
-            return miss ? null : new Hit(new Point(4, 63, 8), hitPosition, axis);
+            return miss ? null : new Hit(new Point(4, -2, 8), hitPosition, axis);
         }
         public boolean isBlockLiquid(Point position) { return liquid; }
         public boolean isBlockSolid(Point position, Axis side) { return solid; }
@@ -58,9 +58,10 @@ public class MtsTerrainContactAdapterTest {
 
         assertTrue(contact.valid);
         assertEquals(4.0, contact.blockX, 0.0);
-        assertEquals(63.0, contact.blockY, 0.0);
+        assertEquals(-2.0, contact.blockY, 0.0);
         assertEquals(4.25, contact.hitX, 0.0);
-        assertEquals(64.0, contact.hitY, 0.0);
+        assertEquals(-1.0, contact.hitY, 0.0);
+        assertEquals(0.5, contact.probeToTerrainVerticalDistanceM, 1e-12);
         assertEquals("Y", contact.sideAxis);
         assertTrue(contact.normalValid);
         assertEquals(0.0, contact.normalX, 0.0);
@@ -77,7 +78,7 @@ public class MtsTerrainContactAdapterTest {
         Axis[] axes = {Axis.X, Axis.X, Axis.Y, Axis.Y, Axis.Z, Axis.Z};
         Point[] hits = {
                 new Point(4, 63.5, 8.5), new Point(5, 63.5, 8.5),
-                new Point(4.5, 63, 8.5), new Point(4.5, 64, 8.5),
+                new Point(4.5, -2, 8.5), new Point(4.5, -1, 8.5),
                 new Point(4.5, 63.5, 8), new Point(4.5, 63.5, 9)
         };
         double[][] expected = {
@@ -99,7 +100,7 @@ public class MtsTerrainContactAdapterTest {
     @Test
     public void ambiguousFaceDoesNotInventNormal() throws Exception {
         World world = new World();
-        world.hitPosition = new Point(4.25, 63.5, 8.5);
+        world.hitPosition = new Point(4.25, -1.5, 8.5);
         MtsTerrainContactAdapter.Contact contact =
                 MtsTerrainContactAdapter.query(world, probes()).getContact(0);
         assertTrue(contact.valid);
