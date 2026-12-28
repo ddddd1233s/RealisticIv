@@ -114,3 +114,8 @@ These are tested physics primitives, not yet live MTS integration. The current M
 ## Composed wheel-contact slip calculation
 
 `WheelContactSlipAdapter` now composes `ContactPointVelocity` and `TireSlipKinematics`: it first calculates rigid-body contact-point velocity (including the angular-velocity cross offset term), projects it onto the steered wheel axes, and then compares that contact velocity with the independent wheel's circumferential speed. Tests cover yaw-corrected pure rolling, independent wheelspin, and lateral slip angle. This is a connected, tested pure-physics path; it is deliberately not wired to MTS telemetry until MTS world angular velocity, contact offsets, and wheel axes have been verified in a live 24.0.0 runtime. The MTS animation angular velocity remains excluded from physical wheel spin.
+
+
+## MTS world angular-velocity telemetry
+
+`MtsBasisAngularVelocityEstimator` derives a world-space angular-velocity vector from consecutive `headingVector`/`sideVector` basis snapshots. It reconstructs the third basis axis as `heading × side`, validates the frame, computes the relative rotation matrix, and converts its axis-angle to rad/s using world tick time (20 TPS). `MtsPhysicsHook` now maintains one estimator per server-side vehicle and exposes `getLatestBasisAngularVelocity`. The first sample, invalid basis, and unreasonable time gaps deliberately produce an invalid result rather than fabricated zero angular velocity. This is read-only telemetry; it does not yet feed tire forces or replace MTS ground operations. Runtime validation is still required to confirm that the MTS heading/side vectors are consistently world-space orthonormal basis axes across pitch, roll, and all vehicle types.
