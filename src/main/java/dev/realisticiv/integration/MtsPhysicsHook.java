@@ -36,6 +36,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsBasisAngularVelocityEstimator.Result> BASIS_ANGULAR_VELOCITY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsBasisAngularVelocityEstimator.Result>());
+    private static final Map<Entity, MtsGroundContactGeometryAdapter.Snapshot> GROUND_CONTACT_GEOMETRY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsGroundContactGeometryAdapter.Snapshot>());
     private static final Map<Entity, MtsVehicleGeometryAdapter.Snapshot> VEHICLE_GEOMETRY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleGeometryAdapter.Snapshot>());
@@ -72,7 +75,13 @@ public final class MtsPhysicsHook {
                 double[][] wheelbasePoints = MtsWheelContactReader.readCornerWheelbasePoints(vehicle);
                 MtsVehicleGeometryAdapter.Snapshot geometry =
                         MtsVehicleGeometryAdapter.read(vehicle, kinematics, wheelbasePoints);
-                if (geometry != null) VEHICLE_GEOMETRY.put(vehicle, geometry);
+                if (geometry != null) {
+                    VEHICLE_GEOMETRY.put(vehicle, geometry);
+                    GROUND_CONTACT_GEOMETRY.put(vehicle,
+                            MtsGroundContactGeometryAdapter.adapt(
+                                    geometry.originX, geometry.originY, geometry.originZ,
+                                    kinematics, groundContacts));
+                }
                 MtsChassisVelocityAdapter.Velocity velocity =
                         MtsChassisVelocityAdapter.adapt(kinematics);
                 CHASSIS_VELOCITY.put(vehicle, velocity);
@@ -170,6 +179,11 @@ public final class MtsPhysicsHook {
     public static MtsGroundContactReader.CornerContact[] getLatestGroundContacts(Entity vehicle) {
         MtsGroundContactReader.CornerContact[] contacts = GROUND_CONTACTS.get(vehicle);
         return contacts == null ? MtsGroundContactReader.emptyCorners() : contacts.clone();
+    }
+
+    /** Latest world-space MTS lower-probe points; not terrain hit points or tire patches. */
+    public static MtsGroundContactGeometryAdapter.Snapshot getLatestGroundContactGeometry(Entity vehicle) {
+        return GROUND_CONTACT_GEOMETRY.get(vehicle);
     }
 
     /** Latest world-space wheel reference geometry; not tire contact-patch geometry. */
