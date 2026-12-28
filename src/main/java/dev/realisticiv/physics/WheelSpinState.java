@@ -31,7 +31,9 @@ public final class WheelSpinState {
     public void seedRolling(double longitudinalSpeedMps, double wheelRadiusM) {
         requireFinite(longitudinalSpeedMps, "Longitudinal speed");
         requirePositiveFinite(wheelRadiusM, "Wheel radius");
-        angularVelocityRadps = longitudinalSpeedMps / wheelRadiusM;
+        double candidate = longitudinalSpeedMps / wheelRadiusM;
+        requireFinite(candidate, "Seeded wheel angular velocity");
+        angularVelocityRadps = candidate;
     }
 
     /**
@@ -53,11 +55,18 @@ public final class WheelSpinState {
         }
 
         double nonBrakeTorque = driveTorqueNm + roadReactionTorqueNm;
+        requireFinite(nonBrakeTorque, "Combined non-brake torque");
         double direction = Math.abs(angularVelocityRadps) > 1.0e-8
                 ? Math.signum(angularVelocityRadps) : Math.signum(nonBrakeTorque);
         double appliedBrake = -direction * brakeTorqueNm;
         double netTorque = nonBrakeTorque + appliedBrake;
-        double next = angularVelocityRadps + netTorque / inertiaKgM2 * dtSeconds;
+        requireFinite(netTorque, "Net wheel torque");
+        double acceleration = netTorque / inertiaKgM2;
+        requireFinite(acceleration, "Wheel angular acceleration");
+        double angularVelocityDelta = acceleration * dtSeconds;
+        requireFinite(angularVelocityDelta, "Wheel angular velocity change");
+        double next = angularVelocityRadps + angularVelocityDelta;
+        requireFinite(next, "Next wheel angular velocity");
 
         // Prevent numerical/physical sign reversal when braking capacity is
         // sufficient to cancel all non-brake torque during this step.
@@ -68,8 +77,9 @@ public final class WheelSpinState {
             }
         }
 
+        // Commit only after every intermediate and final value is validated.
         angularVelocityRadps = next;
-        return netTorque / inertiaKgM2;
+        return acceleration;
     }
 
     private static void requireFinite(double value, String name) {
