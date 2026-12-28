@@ -16,34 +16,16 @@ jobs:
           java-version: "8"
       - name: Download exact MTS 24.0.0 jar
         run: |
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/ddddd1233s/ivvs/main/Immersive%20Vehicles-1.12.2-24.0.0.jar" \
-            --output ImmersiveVehicles-1.12.2-24.0.0.jar
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/ddddd1233s/ivvs/main/Immersive%20Vehicles-1.12.2-24.0.0.jar" --output ImmersiveVehicles-1.12.2-24.0.0.jar
           echo "SHA-256:"
           sha256sum ImmersiveVehicles-1.12.2-24.0.0.jar
           test "$(stat -c%s ImmersiveVehicles-1.12.2-24.0.0.jar)" -eq 6902260
-      - name: Inspect metadata, wheel contacts and physics API
+      - name: Inspect metadata and physics API
         run: |
           mkdir -p mts-api-report
           unzip -p ImmersiveVehicles-1.12.2-24.0.0.jar mcmod.info > mts-api-report/mcmod.info || true
           jar tf ImmersiveVehicles-1.12.2-24.0.0.jar > mts-api-report/class-list.txt
-          for cls in \
-            minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics \
-            minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding \
-            minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving \
-            minecrafttransportsimulator.entities.instances.AEntityVehicleE_Powered \
-            minecrafttransportsimulator.entities.instances.PartEngine \
-            minecrafttransportsimulator.entities.instances.PartGroundDevice \
-            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection \
-            minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox \
-            minecrafttransportsimulator.baseclasses.Point3D \
-            minecrafttransportsimulator.baseclasses.ComputedVariable \
-            minecrafttransportsimulator.mcinterface.AWrapperWorld \
-            minecrafttransportsimulator.baseclasses.BoundingBox \
-            minecrafttransportsimulator.baseclasses.RotationMatrix \
-            minecrafttransportsimulator.baseclasses.AxisAlignedBB \
-            minecrafttransportsimulator.baseclasses.BlockHitResult \
-            minecrafttransportsimulator.baseclasses.BoundingBoxHitResult; do
+          for cls in minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving minecrafttransportsimulator.entities.instances.AEntityVehicleE_Powered minecrafttransportsimulator.entities.instances.PartEngine minecrafttransportsimulator.entities.instances.PartGroundDevice minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox minecrafttransportsimulator.baseclasses.Point3D minecrafttransportsimulator.baseclasses.ComputedVariable minecrafttransportsimulator.mcinterface.AWrapperWorld minecrafttransportsimulator.baseclasses.BoundingBox minecrafttransportsimulator.baseclasses.RotationMatrix minecrafttransportsimulator.baseclasses.AxisAlignedBB minecrafttransportsimulator.baseclasses.BlockHitResult minecrafttransportsimulator.baseclasses.BoundingBoxHitResult; do
             echo "===== $cls =====" | tee -a mts-api-report/public-signatures.txt
             javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
           done
@@ -52,90 +34,38 @@ jobs:
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding > mts-api-report/colliding-vehicle-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection > mts-api-report/ground-device-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.PartGroundDevice > mts-api-report/part-ground-device-bytecode.txt 2>&1 || true
-          javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.PartEngine > mts-api-report/part-engine-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.VehicleGroundDeviceBox > mts-api-report/ground-device-box-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.mcinterface.AWrapperWorld > mts-api-report/world-wrapper-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.BoundingBox > mts-api-report/bounding-box-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.RotationMatrix > mts-api-report/rotation-matrix-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.BlockHitResult > mts-api-report/block-hit-result-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.BoundingBoxHitResult > mts-api-report/bounding-box-hit-result-bytecode.txt 2>&1 || true
-          # Enumerate and inspect MTS classes that may expose live suspension travel.
-          # Class-name discovery is intentionally broad: MTS packs may implement wheel
-          # motion through ground-device, spring, shock, or suspension-specific classes.
-          grep -Ei 'suspension|spring|shock|grounddevice|wheel' mts-api-report/class-list.txt \\
-            | grep '\\.class          grep -E '^(minecrafttransportsimulator/(entities/instances/(EntityVehicleF_Physics|AEntityVehicleD_Moving|AEntityVehicleE_Powered|PartEngine|PartGroundDevice)|baseclasses/(VehicleGroundDeviceCollection|VehicleGroundDeviceBox|Point3D|ComputedVariable))\\.class)$' mts-api-report/class-list.txt > mts-api-report/physics-classes.txt || true
-          # Keep the bytecode evidence for chassis-speed units and coordinate conventions
-          # separate from the full dumps so it is quick to review in the artifact.
-          {
-            for report in \
-              mts-api-report/vehicle-physics-bytecode.txt \
-              mts-api-report/moving-vehicle-bytecode.txt \
-              mts-api-report/colliding-vehicle-bytecode.txt \
-              mts-api-report/part-ground-device-bytecode.txt; do
-              echo "===== $report: velocity, heading, motion and wheel position references ====="
-              grep -n -E -B 10 -A 14 \
-                'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' \
-                "$report" || true
-            done
-          } > mts-api-report/kinematics-bytecode-evidence.txt
-          cat mts-api-report/mcmod.info
-          cat mts-api-report/public-signatures.txt
-          {
-            for report in mts-api-report/world-wrapper-bytecode.txt mts-api-report/bounding-box-bytecode.txt mts-api-report/ground-device-box-bytecode.txt mts-api-report/block-hit-result-bytecode.txt mts-api-report/bounding-box-hit-result-bytecode.txt; do
-              echo "===== $report: collision, block, ray, box and contact references ====="
-              grep -n -i -E -B 8 -A 12 'collision|collid|ray|trace|blockstate|blockpos|boundingbox|intersect|contact|solidbox|world' "$report" || true
-            done
-          } > mts-api-report/world-collision-bytecode-evidence.txt
-          cat mts-api-report/kinematics-bytecode-evidence.txt
-          cat mts-api-report/world-collision-bytecode-evidence.txt
-      - name: Upload API inspection report
-        uses: actions/upload-artifact@v4
-        with:
-          name: mts-24.0.0-api-inspection
-          path: mts-api-report/
-          if-no-files-found: error
- > mts-api-report/suspension-candidate-classes.txt || true
+          # Discover every likely MTS suspension, spring, shock, wheel, and ground-device class.
+          grep -Ei 'suspension|spring|shock|grounddevice|wheel' mts-api-report/class-list.txt | grep -E '\.class$' > mts-api-report/suspension-candidate-classes.txt || true
           : > mts-api-report/suspension-candidate-signatures.txt
           : > mts-api-report/suspension-candidate-bytecode.txt
           while IFS= read -r class_file; do
-            class_name="${class_file%.class}"
-            class_name="${class_name//\\//.}"
-            echo "===== ${class_name} =====" >> mts-api-report/suspension-candidate-signatures.txt
-            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "${class_name}" \\
-              >> mts-api-report/suspension-candidate-signatures.txt 2>&1 || true
-            echo "===== ${class_name} =====" >> mts-api-report/suspension-candidate-bytecode.txt
-            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c "${class_name}" \\
-              >> mts-api-report/suspension-candidate-bytecode.txt 2>&1 || true
+            class_name=$(printf '%s' "$class_file" | sed 's#/#.#g; s#\.class$##')
+            echo "===== $class_name =====" >> mts-api-report/suspension-candidate-signatures.txt
+            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$class_name" >> mts-api-report/suspension-candidate-signatures.txt 2>&1 || true
+            echo "===== $class_name =====" >> mts-api-report/suspension-candidate-bytecode.txt
+            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c "$class_name" >> mts-api-report/suspension-candidate-bytecode.txt 2>&1 || true
           done < mts-api-report/suspension-candidate-classes.txt
-          grep -n -i -E -B 8 -A 14 \\
-            'suspension|spring|shock|compression|travel|wheelbasePoint|position|rotation|boundingBox|contactPoint|collisionDepth' \\
-            mts-api-report/suspension-candidate-bytecode.txt \\
-            > mts-api-report/suspension-bytecode-evidence.txt || true
-          grep -E '^(minecrafttransportsimulator/(entities/instances/(EntityVehicleF_Physics|AEntityVehicleD_Moving|AEntityVehicleE_Powered|PartEngine|PartGroundDevice)|baseclasses/(VehicleGroundDeviceCollection|VehicleGroundDeviceBox|Point3D|ComputedVariable))\\.class)$' mts-api-report/class-list.txt > mts-api-report/physics-classes.txt || true
-          # Keep the bytecode evidence for chassis-speed units and coordinate conventions
-          # separate from the full dumps so it is quick to review in the artifact.
+          grep -n -i -E -B 8 -A 14 'suspension|spring|shock|compression|travel|wheelbasePoint|position|rotation|boundingBox|contactPoint|collisionDepth' mts-api-report/suspension-candidate-bytecode.txt > mts-api-report/suspension-bytecode-evidence.txt || true
           {
-            for report in \
-              mts-api-report/vehicle-physics-bytecode.txt \
-              mts-api-report/moving-vehicle-bytecode.txt \
-              mts-api-report/colliding-vehicle-bytecode.txt \
-              mts-api-report/part-ground-device-bytecode.txt; do
-              echo "===== $report: velocity, heading, motion and wheel position references ====="
-              grep -n -E -B 10 -A 14 \
-                'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' \
-                "$report" || true
+            for report in mts-api-report/vehicle-physics-bytecode.txt mts-api-report/moving-vehicle-bytecode.txt mts-api-report/colliding-vehicle-bytecode.txt mts-api-report/part-ground-device-bytecode.txt; do
+              echo "===== $report: kinematics evidence ====="
+              grep -n -E -B 10 -A 14 'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' "$report" || true
             done
           } > mts-api-report/kinematics-bytecode-evidence.txt
-          cat mts-api-report/mcmod.info
-          cat mts-api-report/public-signatures.txt
           {
             for report in mts-api-report/world-wrapper-bytecode.txt mts-api-report/bounding-box-bytecode.txt mts-api-report/ground-device-box-bytecode.txt mts-api-report/block-hit-result-bytecode.txt mts-api-report/bounding-box-hit-result-bytecode.txt; do
-              echo "===== $report: collision, block, ray, box and contact references ====="
+              echo "===== $report: collision and contact evidence ====="
               grep -n -i -E -B 8 -A 12 'collision|collid|ray|trace|blockstate|blockpos|boundingbox|intersect|contact|solidbox|world' "$report" || true
             done
           } > mts-api-report/world-collision-bytecode-evidence.txt
-          cat mts-api-report/kinematics-bytecode-evidence.txt
-          cat mts-api-report/world-collision-bytecode-evidence.txt
+          cat mts-api-report/suspension-candidate-classes.txt
+          cat mts-api-report/suspension-bytecode-evidence.txt
       - name: Upload API inspection report
         uses: actions/upload-artifact@v4
         with:
