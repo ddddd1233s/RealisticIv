@@ -55,4 +55,25 @@ public class TireSlipKinematicsTest {
     public void rejectsNonFiniteContactSpeed() {
         TireSlipKinematics.calculate(0.0, 0.4, Double.NaN, 0.0);
     }
+
+    @Test
+    public void oppositeExtremeFiniteSpeedsKeepSlipRatioFinite() {
+        TireSlipKinematics.Result r = TireSlipKinematics.calculate(
+                Double.MAX_VALUE, 1.0, -Double.MAX_VALUE, 0.0);
+        assertEquals(2.0, r.longitudinalSlipRatio, 1.0e-12);
+        assertTrue(Double.isFinite(r.slipAngleRad));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsOverflowInWheelCircumferentialSpeed() {
+        TireSlipKinematics.calculate(Double.MAX_VALUE, 2.0, 0.0, 0.0);
+    }
+
+    @Test
+    public void extremeLateralSpeedProducesFiniteSlipAngle() {
+        TireSlipKinematics.Result r = TireSlipKinematics.calculate(
+                0.0, 0.4, 1.0, Double.MAX_VALUE);
+        assertTrue(Double.isFinite(r.slipAngleRad));
+        assertEquals(Math.PI / 2.0, r.slipAngleRad, 1.0e-12);
+    }
 }
