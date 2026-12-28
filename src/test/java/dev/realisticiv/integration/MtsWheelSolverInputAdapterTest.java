@@ -14,6 +14,7 @@ public class MtsWheelSolverInputAdapterTest {
             assertFalse(adapted.inputs[i].inContact);
             assertEquals(0.0, adapted.inputs[i].surfaceGrip, 0.0);
             assertEquals(0.0, adapted.inputs[i].wheelAngularVelocityRadps, 0.0);
+            assertTrue(Double.isNaN(adapted.wheelCircumferentialSpeedMps[i]));
         }
     }
 
@@ -30,6 +31,8 @@ public class MtsWheelSolverInputAdapterTest {
         assertTrue(adapted.inputs[0].inContact);
         assertEquals(0.4, adapted.configs[0].wheelRadiusM, 1.0e-12);
         assertEquals(10.0, adapted.inputs[0].wheelAngularVelocityRadps, 1.0e-12);
+        assertEquals(4.0, adapted.wheelCircumferentialSpeedMps[0], 1.0e-12);
+        assertTrue(Double.isNaN(adapted.wheelCircumferentialSpeedMps[1]));
         assertEquals(0.0, adapted.inputs[0].surfaceGrip, 0.0);
         assertEquals(0.0, adapted.inputs[0].slipRatio, 0.0);
         assertEquals(0.0, adapted.inputs[0].slipAngleRad, 0.0);
