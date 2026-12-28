@@ -14,6 +14,8 @@ public final class MtsGroundContactGeometryAdapter {
         public final double worldX, worldY, worldZ;
         public final boolean grounded, airborne, blockedVertically;
         public final boolean ableToDoGroundOperations, collided;
+        public final boolean contactedEntity, usingLiquidBoxes;
+        public final boolean tireRoadContactCandidate;
         public final double collisionDepth;
 
         private Probe(MtsGroundContactReader.CornerContact contact,
@@ -31,6 +33,9 @@ public final class MtsGroundContactGeometryAdapter {
             this.blockedVertically = contact.blockedVertically;
             this.ableToDoGroundOperations = contact.ableToDoGroundOperations;
             this.collided = contact.collided;
+            this.contactedEntity = contact.contactedEntity;
+            this.usingLiquidBoxes = contact.usingLiquidBoxes;
+            this.tireRoadContactCandidate = valid && contact.isUsableGroundContact();
             this.collisionDepth = contact.collisionDepth;
         }
     }
@@ -69,7 +74,7 @@ public final class MtsGroundContactGeometryAdapter {
         for (int i = 0; i < probes.length; i++) {
             MtsGroundContactReader.CornerContact contact = contacts[i];
             if (contact == null) throw new IllegalArgumentException("Ground-contact slots cannot be null");
-            if (!contact.pointValid) {
+            if (!contact.pointValid || contact.usingLiquidBoxes) {
                 probes[i] = new Probe(contact, false, Double.NaN, Double.NaN, Double.NaN);
                 continue;
             }
