@@ -1,12 +1,18 @@
 package dev.realisticiv.integration;
 
 /**
- * Diagnostic-only comparison of wheel tread speed and chassis-center speed.
+ * Diagnostic-only comparison of MTS's kinematically animated wheel speed and
+ * chassis-center speed. This is NOT a tire-slip measurement.
  *
- * MTS 24.0.0 wheel angularVelocity sign has not yet been calibrated against
- * chassis forward/reverse in a live world. This class therefore compares
- * absolute speed magnitudes only; it does NOT claim signed tire slip, does not
- * apply a yaw-rate correction at each wheel, and must not drive tire forces.
+ * Exact MTS 24.0.0 bytecode shows PartGroundDevice.update() assigns
+ * angularVelocity from getDesiredAngularVelocity() for grounded wheels. For
+ * ordinary wheels that method derives angularVelocity from vehicle groundVelocity
+ * and goingInReverse (groundVelocity / (PI * wheel diameter)); it is therefore
+ * downstream of chassis motion, not an independent wheel-rotation sensor.
+ *
+ * The result only checks consistency of MTS's wheel animation speed against
+ * chassis speed. It compares magnitudes, has no per-wheel yaw-rate correction,
+ * and must never be used as longitudinal tire slip or as tire-force input.
  */
 public final class MtsWheelSpeedMismatchTelemetry {
     public static final double MIN_REFERENCE_SPEED_MPS = 0.5;
