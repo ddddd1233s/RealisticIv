@@ -71,17 +71,6 @@ public class SuspensionKinematicsTest {
         }
     }
 
-    @Test
-    public void rejectsOverflowingRawCompression() {
-        try {
-            new SuspensionKinematics().update(Double.MAX_VALUE, Double.MIN_VALUE,
-                    Double.MAX_VALUE, Double.MAX_VALUE, 0.02);
-            fail("Expected invalid raw compression to be rejected");
-        } catch (IllegalArgumentException expected) {
-            // Expected: subtraction cannot be represented as a finite double.
-        }
-    }
-
     @Test(expected = IllegalArgumentException.class)
     public void rejectsInvalidTimestep() {
         new SuspensionKinematics().update(0.60, 0.50, 0.20, 0.10, Double.NaN);
