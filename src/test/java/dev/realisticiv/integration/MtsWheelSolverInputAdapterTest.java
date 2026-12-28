@@ -30,7 +30,7 @@ public class MtsWheelSolverInputAdapterTest {
 
         assertTrue(adapted.inputs[0].inContact);
         assertEquals(0.4, adapted.configs[0].wheelRadiusM, 1.0e-12);
-        assertEquals(10.0, adapted.inputs[0].wheelAngularVelocityRadps, 1.0e-12);
+        assertEquals(0.0, adapted.inputs[0].wheelAngularVelocityRadps, 0.0);\n        // MTS angular velocity is animation-derived; keep it diagnostic only.\n        assertEquals(4.0, adapted.wheelCircumferentialSpeedMps[0], 1.0e-12);
         assertEquals(4.0, adapted.wheelCircumferentialSpeedMps[0], 1.0e-12);
         assertTrue(Double.isNaN(adapted.wheelCircumferentialSpeedMps[1]));
         assertEquals(0.0, adapted.inputs[0].surfaceGrip, 0.0);
