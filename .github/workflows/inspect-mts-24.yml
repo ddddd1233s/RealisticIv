@@ -59,8 +59,8 @@ jobs:
               mts-api-report/colliding-vehicle-bytecode.txt \
               mts-api-report/part-ground-device-bytecode.txt; do
               echo "===== $report: velocity, heading, motion and wheel position references ====="
-              grep -n -E -B 10 -A 14 \\
-                'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' \\
+              grep -n -E -B 10 -A 14 \
+                'axialVelocity|groundVelocity|headingVector|wheelbasePoint|putfield.*motion|Field motion:' \
                 "$report" || true
             done
           } > mts-api-report/kinematics-bytecode-evidence.txt
