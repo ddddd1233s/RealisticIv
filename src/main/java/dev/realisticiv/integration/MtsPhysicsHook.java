@@ -10,9 +10,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Callback invoked from the transformed MTS update() method, after MTS has
- * refreshed ground-device collisions and immediately before force calculation.
- * This stage only captures live input data; it does not change MTS motion.
+ * Read-only callbacks invoked from the transformed MTS vehicle update().
+ * Captures state at force and post-ground-operation boundaries without changing motion.
  */
 public final class MtsPhysicsHook {
     private static final Logger LOGGER = LogManager.getLogger("realisticiv/physics-hook");
@@ -20,6 +19,9 @@ public final class MtsPhysicsHook {
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelContactReader.CornerContact[]>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
+    private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> POST_GROUND =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
     private static final Map<Entity, MtsForceOutputReader.Snapshot> FORCE_OUTPUT =
@@ -34,7 +36,6 @@ public final class MtsPhysicsHook {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
         if (vehicle.world == null || vehicle.world.isRemote) return;
-
         try {
             MtsWheelContactReader.CornerContact[] corners =
                     MtsWheelContactReader.readCorners(vehicle);
@@ -56,8 +57,7 @@ public final class MtsPhysicsHook {
                     if (REPORTED.add(vehicle)) {
                         LOGGER.info("MTS pre-force hook active for vehicle {}: {} grounded "
                                         + "devices across four corner groups; first corner={} "
-                                        + "localPos=[{}, {}, {}], angularVelocity={}, "
-                                        + "friction=[{}, {}].",
+                                        + "localPos=[{}, {}, {}], angularVelocity={}, friction=[{}, {}].",
                                 vehicle.getEntityId(), contactCount, first.cornerIndex,
                                 first.x, first.y, first.z, first.angularVelocity,
                                 first.motiveFriction, first.lateralFriction);
@@ -82,12 +82,33 @@ public final class MtsPhysicsHook {
         }
     }
 
+    /**
+     * Captures chassis state after MTS has applied brakes/skid/steering ground operations,
+     * but before moveVehicle() performs the entity movement stage.
+     */
+    public static void afterMtsGroundOperations(Object candidate) {
+        if (!(candidate instanceof Entity)) return;
+        Entity vehicle = (Entity) candidate;
+        if (vehicle.world == null || vehicle.world.isRemote) return;
+        try {
+            MtsVehicleKinematicsReader.Snapshot snapshot =
+                    MtsVehicleKinematicsReader.read(vehicle);
+            if (snapshot != null) POST_GROUND.put(vehicle, snapshot);
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            LOGGER.warn("MTS post-ground telemetry capture failed; original physics is unchanged.", error);
+        }
+    }
+
     public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {
         return FORCE_OUTPUT.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
         return KINEMATICS.get(vehicle);
+    }
+
+    public static MtsVehicleKinematicsReader.Snapshot getLatestPostGroundKinematics(Entity vehicle) {
+        return POST_GROUND.get(vehicle);
     }
 
     public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
