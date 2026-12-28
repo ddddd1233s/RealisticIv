@@ -29,7 +29,8 @@ public class MtsTerrainClearanceTrackerTest {
     public static final class World {
         double hitY;
         public Hit getBlockHit(Point start, Point end) {
-            return new Hit(new Point(4, -1, 8),
+            // The normal-rate fixture uses Y=-1 as the block's top face (block Y=-2).
+            return new Hit(new Point(4, -2, 8),
                     new Point(4.25, hitY, 8.5), Axis.Y);
         }
         public boolean isBlockLiquid(Point position) { return false; }
@@ -120,7 +121,7 @@ public class MtsTerrainClearanceTrackerTest {
     public void computesIndependentNormalClearanceRate() throws Exception {
         World world = new World();
         MtsTerrainClearanceTracker tracker = new MtsTerrainClearanceTracker();
-        world.hitY = -1.0; // top face of block at Y=-1
+        world.hitY = -1.0; // top face of block at Y=-2
         MtsTerrainClearanceTracker.Corner first =
                 tracker.update(MtsTerrainContactAdapter.query(world, probes()), 4.0)
                         .getCorner(0);
