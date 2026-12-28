@@ -82,3 +82,11 @@ This bridge is intentionally **diagnostic-only**, not a force-ready tire adapter
 
 
 The bridge also derives each contacting wheel's tread circumferential speed as `radius × angularSpeed` in m/s and exposes it in `AdaptedWheels.wheelCircumferentialSpeedMps`. Invalid/non-contact slots are `NaN`. This is a measured wheel-surface speed, not chassis speed and not a slip ratio: tire slip cannot be inferred until the chassis velocity's MTS units, axes, and reference frame are verified.
+
+## Signed chassis-local velocity bridge (MTS 24.0.0)
+
+The exact-JAR bytecode report now records the relevant EntityVehicleF_Physics.update() and AEntityVehicleD_Moving.performGroundOperations() instructions. In 24.0.0, axialVelocity is assigned from abs(motion · headingVector), while the speed display multiplies it by 20 and the configured speed factor. Ground speed is assigned from the length of the horizontal motion vector. The moving-vehicle code also projects motion onto both headingVector and sideVector for its local movement calculations.
+
+MtsVehicleKinematicsReader now captures sideVector as well. MtsChassisVelocityAdapter converts the per-update motion components to blocks/meters per second at 20 TPS, then projects the signed vector onto normalized heading and side basis vectors. Unlike MTS's absolute axialVelocity, the signed longitudinal value preserves reverse motion. MtsPhysicsHook.getLatestChassisVelocity(entity) exposes this result on the server.
+
+This is a kinematics bridge, not yet a tire-force input. It assumes the standard Minecraft mapping of one block to one meter and the normal 20-TPS vehicle update. The adapter rejects missing, non-finite, or zero-length basis vectors instead of guessing. Runtime validation is still required for rotated vehicles, custom tick rates, airborne motion, and multiplayer synchronization. Wheel tread speed and chassis-local speed are now independently available for a later slip calculation, but slip ratio is not yet wired into the solver and tire grip remains zero.
