@@ -34,7 +34,12 @@ public final class VirtualSuspensionGeometry {
         double dx = restHubX - mountX;
         double dy = restHubY - mountY;
         double dz = restHubZ - mountZ;
-        this.restLengthM = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (!finite(dx) || !finite(dy) || !finite(dz)) {
+            throw new IllegalArgumentException("Rest mount-to-hub displacement must be finite");
+        }
+        // Math.hypot scales its inputs and avoids the overflow/underflow of
+        // sqrt(dx*dx + dy*dy + dz*dz) for representable vector lengths.
+        this.restLengthM = Math.hypot(Math.hypot(dx, dy), dz);
         if (!(restLengthM > 1.0e-6) || !finite(restLengthM)) {
             throw new IllegalArgumentException("Rest mount-to-hub length must be positive");
         }
@@ -60,12 +65,22 @@ public final class VirtualSuspensionGeometry {
         double dx = hubX - mountX;
         double dy = hubY - mountY;
         double dz = hubZ - mountZ;
+        if (!finite(dx) || !finite(dy) || !finite(dz)) {
+            invalidate();
+            return Result.invalid();
+        }
         double axialLength = dx * axisX + dy * axisY + dz * axisZ;
-        double distanceSquared = dx * dx + dy * dy + dz * dz;
-        double lateralSquared = Math.max(0.0, distanceSquared - axialLength * axialLength);
-        double lateralDeviation = Math.sqrt(lateralSquared);
-        if (!(axialLength > 1.0e-6) || !finite(axialLength)
-                || lateralDeviation > maxLateralDeviationM) {
+        if (!(axialLength > 1.0e-6) || !finite(axialLength)) {
+            invalidate();
+            return Result.invalid(axialLength, Double.NaN);
+        }
+        // Measure the orthogonal residual directly instead of subtracting
+        // nearly equal squared magnitudes (catastrophic cancellation).
+        double lateralX = dx - axialLength * axisX;
+        double lateralY = dy - axialLength * axisY;
+        double lateralZ = dz - axialLength * axisZ;
+        double lateralDeviation = Math.hypot(Math.hypot(lateralX, lateralY), lateralZ);
+        if (!finite(lateralDeviation) || lateralDeviation > maxLateralDeviationM) {
             invalidate();
             return Result.invalid(axialLength, lateralDeviation);
         }
