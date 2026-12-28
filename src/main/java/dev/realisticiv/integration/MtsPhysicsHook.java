@@ -21,6 +21,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
+    private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> POST_FORCE_KINEMATICS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> POST_GROUND =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -77,6 +80,9 @@ public final class MtsPhysicsHook {
         try {
             MtsForceOutputReader.Snapshot output = MtsForceOutputReader.read(vehicle);
             if (output != null) FORCE_OUTPUT.put(vehicle, output);
+            MtsVehicleKinematicsReader.Snapshot kinematics =
+                    MtsVehicleKinematicsReader.read(vehicle);
+            if (kinematics != null) POST_FORCE_KINEMATICS.put(vehicle, kinematics);
         } catch (ReflectiveOperationException | RuntimeException error) {
             LOGGER.warn("MTS post-force capture failed; original physics is unchanged.", error);
         }
@@ -109,6 +115,12 @@ public final class MtsPhysicsHook {
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestPostGroundKinematics(Entity vehicle) {
         return POST_GROUND.get(vehicle);
+    }
+
+    /** Delta caused between the post-force and post-ground-operation boundaries. */
+    public static MtsVehicleKinematicsDelta getLatestGroundOperationDelta(Entity vehicle) {
+        return MtsVehicleKinematicsDelta.between(
+                POST_FORCE_KINEMATICS.get(vehicle), POST_GROUND.get(vehicle));
     }
 
     public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
