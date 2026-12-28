@@ -128,3 +128,13 @@ The 24.0.0 bytecode inspection now supports an evidence-based local-axis mapping
 `MtsWheelContactReader.readCornerWheelbasePoints()` reads all devices assigned to the four MTS corner boxes, including airborne/non-grounded wheels. `MtsVehicleGeometryAdapter` transforms these four local reference points through the live MTS heading/side basis and world vehicle origin, and supplies per-wheel forward/lateral axes. The geometry is cached through `MtsPhysicsHook.getLatestVehicleGeometry()`.
 
 This output is explicitly wheel reference/attachment geometry, not the tire-road contact patch. The bridge currently uses zero steering angles because the per-wheel MTS steering angle/sign source has not yet been verified; the pure adapter accepts explicit steering angles and tests their axis rotation. It remains read-only telemetry and does not change stock MTS movement.
+
+
+
+## MTS ground-box contact probes (24.0.0)
+
+The exact 24.0.0 `VehicleGroundDeviceBox.updateCollisionStatuses()` bytecode assigns each box's `contactPoint` from `solidBox.localCenter` and subtracts the box height radius from its local Y coordinate. In the same routine, MTS separately rotates/translates `solidBox.globalCenter` using vehicle orientation, rotation, position, and motion offset; the `contactPoint` field itself is not passed through those world transforms. RealisticIV therefore records it as a **vehicle-local lower probe point**, not as a world-space terrain hit or measured tire contact patch.
+
+`MtsGroundContactReader` captures the four stable MTS box slots (FL, FR, RL, RR), their local probe coordinates, and the stock flags `isGrounded`, `isAirborne`, `isBlockedVertically`, `isAbleToDoGroundOperations`, and `isCollided`. The snapshot is cached server-side and exposed through `MtsPhysicsHook.getLatestGroundContacts()`. Zero is treated as MTS's no-point sentinel, consistent with the stock collection's `Point3D.isZero()` checks.
+
+The reader intentionally keeps the flags separate. `collisionDepth` is retained as raw MTS telemetry and is **not** interpreted as suspension compression; the bytecode only assigns it on a specific contacted-entity path. The current result is a contact-probe/state bridge for the suspension stage, not a raycast, terrain-normal measurement, spring displacement, or force-ready tire contact. Stock MTS collision and ground operations remain unchanged.
