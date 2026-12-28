@@ -69,10 +69,11 @@ public final class RealisticIVTransformer implements IClassTransformer {
                         method.instructions.insertBefore(instruction, guard);
 
                         InsnList afterGround = new InsnList();
+                        // Both paths (stock and replacement) converge before post-ground telemetry.
+                        afterGround.add(groundSkipLabel);
                         afterGround.add(new VarInsnNode(Opcodes.ALOAD, 0));
                         afterGround.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
                                 "afterMtsGroundOperations", "(Ljava/lang/Object;)V", false));
-                        afterGround.add(groundSkipLabel);
                         method.instructions.insert(instruction, afterGround);
                         groundHookInjected = true;
                     }
