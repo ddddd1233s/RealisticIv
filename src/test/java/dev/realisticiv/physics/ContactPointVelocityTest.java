@@ -60,9 +60,12 @@ public class ContactPointVelocityTest {
                 1,0,1, 0,0,1);
     }
 
-    @Test(expected=IllegalArgumentException.class)
-    public void rejectsAxisThatCannotBeRepresentedAsFiniteNorm() {
-        ContactPointVelocity.calculate(0,0,0,0,0,0,0,0,0,
+    @Test
+    public void normalizesAxisWhoseUnscaledNormWouldOverflow() {
+        ContactPointVelocity.Result r=ContactPointVelocity.calculate(
+                1,0,0,0,0,0,0,0,0,
                 Double.MAX_VALUE,Double.MAX_VALUE,Double.MAX_VALUE,0,0,1);
+        assertEquals(1.0/Math.sqrt(3.0),r.longitudinalMetresPerSecond,1.0e-12);
+        assertEquals(0.0,r.lateralMetresPerSecond,1.0e-12);
     }
 }
