@@ -150,4 +150,73 @@ public class FourWheelSolverTest {
         FourWheelSolver.solve(new FourWheelSolver.WheelConfig[2],
                 new FourWheelSolver.WheelInput[2], 1000.0, 1.0 / 60.0);
     }
+
+    @Test
+    public void rejectsOverflowingSpringAndDamperProducts() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].springRateNpm = Double.MAX_VALUE;
+        input[0].compressionM = 0.30;
+        try {
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+            fail("Expected an unrepresentable spring force to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("spring force"));
+        }
+
+        config = configs();
+        input = contacts();
+        config[0].damperRateNspm = Double.MAX_VALUE;
+        input[0].compressionVelocityMps = 2.0;
+        try {
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+            fail("Expected an unrepresentable damper force to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("damper force"));
+        }
+    }
+
+    @Test
+    public void rejectsOverflowingCombinedTireForceMagnitude() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].longitudinalStiffnessN = Double.MAX_VALUE;
+        config[0].corneringStiffnessN = Double.MAX_VALUE;
+        input[0].slipRatio = 1.0;
+        input[0].slipAngleRad = 0.5;
+        try {
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+            fail("Expected an unrepresentable combined force magnitude to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("combined tire-force magnitude"));
+        }
+    }
+
+    @Test
+    public void rejectsOverflowingChassisMomentAndAggregateForce() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].xM = Double.MAX_VALUE;
+        config[0].longitudinalStiffnessN = 1.0e308;
+        input[0].slipRatio = 1.0;
+        try {
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+            fail("Expected an unrepresentable wheel yaw moment to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("wheel yaw moment"));
+        }
+
+        config = configs();
+        input = contacts();
+        for (int i = 0; i < 4; i++) {
+            config[i].longitudinalStiffnessN = 1.0e308;
+            input[i].slipRatio = 1.0;
+        }
+        try {
+            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+            fail("Expected an unrepresentable aggregate force to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("total longitudinal force"));
+        }
+    }
 }
