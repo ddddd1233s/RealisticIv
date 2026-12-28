@@ -37,7 +37,7 @@ public final class MtsGroundOperationDispatcher {
         if (current == null) return true;
         try {
             return !current.apply(vehicle);
-        } catch (Throwable error) {
+        } catch (Exception error) {
             LOGGER.error("Ground-operation replacement failed; falling back to stock MTS physics.",
                     error);
             return true;
