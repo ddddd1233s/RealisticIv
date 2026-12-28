@@ -141,3 +141,10 @@ The reader intentionally keeps the flags separate. `collisionDepth` is retained 
 
 
 The next geometry layer, `MtsGroundContactGeometryAdapter`, converts those local lower probes through the same validated MTS heading/side/up frame used by the wheel-reference adapter and caches their world coordinates in `MtsPhysicsHook.getLatestGroundContactGeometry()`. This provides a consistent world-space probe location for later terrain/contact work while preserving all four corner slots and the MTS ground-state flags. Invalid or zero-sentinel points remain invalid; the adapter does not fabricate a position for airborne/missing corners. The result is still only transformed MTS box geometry: no terrain normal, surface material, suspension displacement, or physical contact force is inferred.
+
+
+### Solid, liquid, and entity contacts are distinct
+
+The 24.0.0 ground-box bytecode resets `isGrounded`, `isAirborne`, `isCollided`, `isAbleToDoGroundOperations`, `isUsingLiquidBoxes`, and `collisionDepth` at the start of each `updateCollisionStatuses()` call. A solid-box entity or block collision can set `isGrounded`; the entity path is tracked separately by `contactedEntity`. Liquid-box collision is evaluated later, sets `isCollided`, updates `collisionDepth` from the liquid box's `currentCollisionDepth.y`, and can also set `isGrounded`. Thus `isGrounded` alone does not mean a tire has a road contact patch, and `collisionDepth` is not a general solid-road suspension displacement.
+
+The reader now captures `contactedEntity` and `isUsingLiquidBoxes` as separate flags. Its conservative `isUsableGroundContact()` gate excludes liquid-box and entity contacts. The world-geometry adapter also refuses to publish the box's local `contactPoint` as a current world probe while liquid boxes are active, because that field is populated by the solid-box detection path and may be stale in a liquid-only tick. This avoids turning water contact or another vehicle collision into tire-road normal load. No compression, road normal, or spring force is inferred from these flags.
