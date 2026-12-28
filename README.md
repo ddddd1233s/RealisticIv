@@ -155,3 +155,13 @@ The reader now captures `contactedEntity` and `isUsingLiquidBoxes` as separate f
 `SuspensionKinematics` converts a measured suspension-axis distance between fixed body-side and moving wheel-side reference points into raw compression, travel-limited compression, and compression velocity in SI units. Positive compression means the wheel has moved toward the body from its configured rest length. The first valid sample seeds history; later samples use the actual supplied timestep. Invalid measurement periods can call `invalidate()` so the next valid sample does not create a false damper-velocity spike. Raw travel remains available separately from the clamped solver input.
 
 This is a tested physics primitive, not a live MTS suspension sensor. Its input must be a real measured suspension length; MTS `collisionDepth`, `contactPoint`, and transformed ground-box probes are not valid substitutes. The current 24.0.0 reader still lacks a verified terrain hit point and suspension-axis displacement, so this class is not yet wired into `MtsPhysicsHook` or `FourWheelSolver`. Until a real measurement source is verified, suspension compression and damping must remain neutral rather than guessed.
+
+
+
+## MTS terrain-query API audit (24.0.0)
+
+The exact 24.0.0 JAR exposes terrain-query entry points on `AWrapperWorld`: `getBlockHit(start, end)`, `getHeight(position)`, `isBlockSolid(position, axis)`, and `getBlockSlipperiness(position)`. The ground-device collision path also calls `checkForCollisions(BoundingBox, offset, ...)`, but its boolean result is only a collision decision; it does not itself provide a tire contact point or surface normal.
+
+The ground-box bytecode's `contactPoint` remains a local lower probe derived from the box center and height radius. Its `currentCollisionDepth` is used in the separate entity-overlap path; it is not a general block-terrain suspension measurement. Therefore neither value is promoted to measured suspension travel.
+
+This audit identifies a viable next data source for a terrain-contact stage: query a block hit along a validated wheel/suspension direction, then validate the returned hit position and face/normal against solid-block and liquid rules. It does **not** yet establish suspension displacement. The vehicle wheel reference point is still definition/parent-placement geometry, and the JAR does not expose a proven dynamic suspension-axis endpoint in the currently inspected fields. A terrain ray hit alone cannot distinguish rigid wheel mounting from actual suspension movement. The inspection workflow now archives the bytecode for `BlockHitResult` and `BoundingBoxHitResult` so their exact hit-position/face semantics can be verified before implementation.
