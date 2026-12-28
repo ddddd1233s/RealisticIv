@@ -123,7 +123,8 @@ public class MtsTerrainContactAdapterTest {
         MtsTerrainContactAdapter.Contact side =
                 MtsTerrainContactAdapter.query(world, probes(), 0.2, 0.7).getContact(0);
         assertTrue(side.normalDistanceValid);
-        assertEquals(0.0, side.probeToTerrainNormalDistanceM, 1e-12);
+        double expectedSideDistance = (probes().getProbe(0).worldX - 4.0) * -1.0;
+        assertEquals(expectedSideDistance, side.probeToTerrainNormalDistanceM, 1e-12);
     }
 
     @Test
