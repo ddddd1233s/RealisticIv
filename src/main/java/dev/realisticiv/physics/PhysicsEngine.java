@@ -83,13 +83,18 @@ public final class PhysicsEngine {
 
     public static void resolveNormalImpulse(VehicleState s, double nx, double nz,
                                              double restitution) {
+        if (s == null) throw new IllegalArgumentException("Vehicle state is required");
+        s.clampInputs();
+        if (!Double.isFinite(nx) || !Double.isFinite(nz)) return;
         double len = Math.sqrt(nx * nx + nz * nz);
-        if (len < 1.0e-9) return;
-        nx /= len; nz /= len;
+        if (!Double.isFinite(len) || len < 1.0e-9) return;
+        nx /= len;
+        nz /= len;
         double vn = s.vx * nx + s.vz * nz;
-        if (vn >= 0) return;
-        double e = VehicleState.clamp(restitution, 0, 1);
-        double impulse = -(1 + e) * vn * s.massKg;
+        if (!Double.isFinite(vn) || vn >= 0.0) return;
+        double e = Double.isFinite(restitution)
+                ? VehicleState.clamp(restitution, 0.0, 1.0) : 0.0;
+        double impulse = -(1.0 + e) * vn * s.massKg;
         s.vx += impulse * nx / s.massKg;
         s.vz += impulse * nz / s.massKg;
     }
