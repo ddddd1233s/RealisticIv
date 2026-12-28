@@ -21,6 +21,9 @@ public final class MtsTerrainContactAdapter {
         public final double hitX, hitY, hitZ;
         /** Signed world-vertical clearance from the MTS lower probe to the ray hit; not suspension travel. */
         public final double probeToTerrainVerticalDistanceM;
+        /** Signed distance along the resolved block-face normal; invalid when the face normal is ambiguous. */
+        public final boolean normalDistanceValid;
+        public final double probeToTerrainNormalDistanceM;
         public final String sideAxis;
         public final boolean normalValid;
         public final double normalX, normalY, normalZ;
@@ -30,14 +33,17 @@ public final class MtsTerrainContactAdapter {
         private Contact(int cornerIndex, boolean valid,
                 double blockX, double blockY, double blockZ,
                 double hitX, double hitY, double hitZ,
-                double probeToTerrainVerticalDistanceM, String sideAxis,
-                boolean normalValid, double normalX, double normalY, double normalZ,
+                double probeToTerrainVerticalDistanceM,
+                boolean normalDistanceValid, double probeToTerrainNormalDistanceM,
+                String sideAxis, boolean normalValid, double normalX, double normalY, double normalZ,
                 boolean solid, boolean liquid, double slipperiness) {
             this.cornerIndex = cornerIndex;
             this.valid = valid;
             this.blockX = blockX; this.blockY = blockY; this.blockZ = blockZ;
             this.hitX = hitX; this.hitY = hitY; this.hitZ = hitZ;
             this.probeToTerrainVerticalDistanceM = probeToTerrainVerticalDistanceM;
+            this.normalDistanceValid = normalDistanceValid;
+            this.probeToTerrainNormalDistanceM = probeToTerrainNormalDistanceM;
             this.sideAxis = sideAxis;
             this.normalValid = normalValid;
             this.normalX = normalX; this.normalY = normalY; this.normalZ = normalZ;
@@ -140,8 +146,14 @@ public final class MtsTerrainContactAdapter {
 
             double[] normal = faceNormal(side.toString(), bx, by, bz, hx, hy, hz);
             boolean normalValid = normal != null;
+            double normalDistance = normalValid
+                    ? (probe.worldX - hx) * normal[0]
+                            + (probe.worldY - hy) * normal[1]
+                            + (probe.worldZ - hz) * normal[2]
+                    : Double.NaN;
             contacts[i] = new Contact(i, true, bx, by, bz, hx, hy, hz,
-                    probe.worldY - hy, side.toString(), normalValid,
+                    probe.worldY - hy, normalValid, normalDistance,
+                    side.toString(), normalValid,
                     normalValid ? normal[0] : Double.NaN,
                     normalValid ? normal[1] : Double.NaN,
                     normalValid ? normal[2] : Double.NaN,
@@ -174,7 +186,7 @@ public final class MtsTerrainContactAdapter {
     private static Contact invalid(int index) {
         return new Contact(index, false,
                 Double.NaN, Double.NaN, Double.NaN,
-                Double.NaN, Double.NaN, Double.NaN, Double.NaN, null, false,
+                Double.NaN, Double.NaN, Double.NaN, Double.NaN, false, Double.NaN, null, false,
                 Double.NaN, Double.NaN, Double.NaN,
                 false, false, Double.NaN);
     }
