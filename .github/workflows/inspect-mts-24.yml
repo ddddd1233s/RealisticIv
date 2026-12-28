@@ -2,8 +2,7 @@ name: Inspect Immersive Vehicles 24.0.0 API
 
 on:
   push:
-    paths:
-      - ".github/workflows/inspect-mts-24.yml"
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
