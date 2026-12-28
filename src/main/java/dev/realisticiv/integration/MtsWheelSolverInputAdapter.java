@@ -18,11 +18,15 @@ public final class MtsWheelSolverInputAdapter {
     public static final class AdaptedWheels {
         public final FourWheelSolver.WheelConfig[] configs;
         public final FourWheelSolver.WheelInput[] inputs;
+        /** Wheel-tread linear speed (m/s); NaN where contact kinematics are invalid. */
+        public final double[] wheelCircumferentialSpeedMps;
 
         private AdaptedWheels(FourWheelSolver.WheelConfig[] configs,
-                              FourWheelSolver.WheelInput[] inputs) {
+                              FourWheelSolver.WheelInput[] inputs,
+                              double[] wheelCircumferentialSpeedMps) {
             this.configs = configs;
             this.inputs = inputs;
+            this.wheelCircumferentialSpeedMps = wheelCircumferentialSpeedMps;
         }
     }
 
@@ -34,6 +38,7 @@ public final class MtsWheelSolverInputAdapter {
         }
         FourWheelSolver.WheelConfig[] configs = new FourWheelSolver.WheelConfig[4];
         FourWheelSolver.WheelInput[] inputs = new FourWheelSolver.WheelInput[4];
+        double[] circumferentialSpeeds = new double[4];
         for (int i = 0; i < 4; i++) {
             MtsWheelContactReader.CornerContact corner = corners[i];
             if (corner == null || corner.cornerIndex != i) {
@@ -48,6 +53,7 @@ public final class MtsWheelSolverInputAdapter {
             config.wheelRadiusM = finitePositive(radius) ? radius : config.wheelRadiusM;
             input.inContact = valid;
             input.wheelAngularVelocityRadps = valid ? omega : 0.0;
+            circumferentialSpeeds[i] = valid ? radius * omega : Double.NaN;
             // Do not infer mu from MTS motive/lateral friction accumulators.
             input.surfaceGrip = 0.0;
             // Slip and suspension state are unknown; zero is a neutral diagnostic value.
@@ -58,7 +64,7 @@ public final class MtsWheelSolverInputAdapter {
             configs[i] = config;
             inputs[i] = input;
         }
-        return new AdaptedWheels(configs, inputs);
+        return new AdaptedWheels(configs, inputs, circumferentialSpeeds);
     }
 
     private static boolean finitePositive(double value) {
