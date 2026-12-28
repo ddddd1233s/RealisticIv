@@ -18,9 +18,8 @@ public class MtsWheelSolverInputAdapterTest {
         }
     }
 
-
     @Test
-    public void validContactMapsOnlyVerifiedWheelKinematics() {
+    public void validContactKeepsMtsAnimationSpeedDiagnosticOnly() {
         MtsWheelContactReader.CornerContact[] corners = MtsWheelContactReader.emptyCorners();
         corners[0] = new MtsWheelContactReader.CornerContact(
                 0, 1, 0.4, 0.2, 1.1, 0.5, 0.3, 0.8, 123.0, 456.0);
@@ -30,7 +29,9 @@ public class MtsWheelSolverInputAdapterTest {
 
         assertTrue(adapted.inputs[0].inContact);
         assertEquals(0.4, adapted.configs[0].wheelRadiusM, 1.0e-12);
-        assertEquals(0.0, adapted.inputs[0].wheelAngularVelocityRadps, 0.0);\n        // MTS angular velocity is animation-derived; keep it diagnostic only.\n        assertEquals(4.0, adapted.wheelCircumferentialSpeedMps[0], 1.0e-12);
+        // Physical spin is independent; the MTS animation value is not copied.
+        assertEquals(0.0, adapted.inputs[0].wheelAngularVelocityRadps, 0.0);
+        // 0.4 m radius * 10 rad/s animation telemetry = 4 m/s diagnostic.
         assertEquals(4.0, adapted.wheelCircumferentialSpeedMps[0], 1.0e-12);
         assertTrue(Double.isNaN(adapted.wheelCircumferentialSpeedMps[1]));
         assertEquals(0.0, adapted.inputs[0].surfaceGrip, 0.0);
