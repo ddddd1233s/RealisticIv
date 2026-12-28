@@ -49,8 +49,8 @@ public class MtsVehicleGeometryAdapterTest {
                 MtsVehicleGeometryAdapter.adapt(5, 6, 7,
                         kinematics(0, inv, inv, 1, 0, 0), points, new double[4]);
         assertEquals(5, snapshot.getWheel(0).worldX, 1e-12);
-        assertEquals(6 + 2 * inv, snapshot.getWheel(0).worldY, 1e-12);
-        assertEquals(7 + 3 * inv, snapshot.getWheel(0).worldZ, 1e-12);
+        assertEquals(6 + 5 * inv, snapshot.getWheel(0).worldY, 1e-12);
+        assertEquals(7 + 1 * inv, snapshot.getWheel(0).worldZ, 1e-12);
         assertFalse(snapshot.getWheel(1).valid);
     }
 

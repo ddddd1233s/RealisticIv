@@ -19,7 +19,7 @@ public final class MtsVehicleKinematicsReader {
         public final double orientationAngleX, orientationAngleY, orientationAngleZ;
         public final double motionX, motionY, motionZ;
 
-        private Snapshot(double reportedMass, double currentMass,
+        Snapshot(double reportedMass, double currentMass,
                          double axialVelocity, double groundVelocity,
                          double headingX, double headingY, double headingZ,
                          double sideX, double sideY, double sideZ,
