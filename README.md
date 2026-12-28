@@ -176,6 +176,10 @@ The exact-JAR API audit confirms that `BlockHitResult` contains `blockPosition`,
 This bridge provides a real block-ray hit location for the eligible MTS probe ray, but it does **not** measure the wheel's suspension endpoint, tire contact patch, normal load, or suspension travel. It remains read-only and the stock MTS physics path is unchanged. The live wrapper lookup and ray behavior still require in-game validation against MTS 24.0.0.
 
 
+### Terrain-clearance rate telemetry
+
+The integration now keeps a per-vehicle, per-corner history of the measured probe-to-hit vertical clearance. When two valid samples have a monotonic interval between 1 microsecond and 0.5 seconds, it reports the clearance change per second in `rateMps`. The first sample, a missing/invalid terrain hit, a backwards timestamp, or an excessive time gap invalidates the rate and reseeds history rather than emitting a spike. This rate describes movement of the chassis-mounted lower probe relative to the sampled terrain; it is **not** suspension damper velocity or wheel travel and is diagnostic only. Access it through `MtsPhysicsHook.getLatestTerrainClearance(vehicle)`.
+
 ### Probe-to-terrain clearance telemetry
 
 Each accepted block-ray result now also carries `probeToTerrainVerticalDistanceM`: the signed world-Y difference between the transformed MTS lower ground-box probe and the exact block-ray hit position. Positive values mean the probe is above the hit; negative values are preserved rather than clamped so geometry anomalies remain observable. This is a geometric clearance measurement along the world vertical, not wheel travel, suspension compression, tire deflection, or normal load. It must not be fed into the spring/damper solver as suspension displacement. The value is available per FL/FR/RL/RR corner through the existing cached terrain-contact snapshot. Unit tests cover the measured distance and maintain the exact ray/hit geometry.
