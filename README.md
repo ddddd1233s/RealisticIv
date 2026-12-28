@@ -187,3 +187,8 @@ Each accepted block-ray result now also carries `probeToTerrainVerticalDistanceM
 ### Signed terrain-face normals
 
 The terrain bridge now resolves a signed world-axis unit normal from the MTS hit axis plus the hit coordinate relative to the hit block's unit-cell bounds. It supports all six axis-aligned block faces. Because `BlockHitResult.side` is only an unsigned X/Y/Z axis, a hit whose coordinate is not within tolerance of a corresponding cell face is retained as a geometric hit but marked `normalValid=false`; no normal is guessed. Tests cover all six signed normals and the ambiguous-face case. These normals describe block-face orientation, not a smoothed terrain normal or tire contact patch.
+
+
+### Terrain-normal clearance geometry
+
+Each accepted block-ray hit now exposes a second signed geometric clearance: the probe-to-hit displacement projected onto the resolved signed block-face normal. It is valid only when the hit coordinate unambiguously identifies one of the six block faces; ambiguous faces keep the normal clearance invalid/NaN. The earlier world-vertical clearance remains available and unchanged. This normal-projected distance is a block-face geometric measurement, not suspension travel, tire deflection, or spring compression; it is not wired into the solver.
