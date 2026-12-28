@@ -18,6 +18,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelContactReader.CornerContact[]> LATEST =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelContactReader.CornerContact[]>());
+    private static final Map<Entity, MtsWheelSolverInputAdapter.AdaptedWheels> SOLVER_WHEELS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsWheelSolverInputAdapter.AdaptedWheels>());
     private static final Map<Entity, MtsVehicleKinematicsReader.Snapshot> KINEMATICS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleKinematicsReader.Snapshot>());
@@ -43,6 +46,7 @@ public final class MtsPhysicsHook {
             MtsWheelContactReader.CornerContact[] corners =
                     MtsWheelContactReader.readCorners(vehicle);
             LATEST.put(vehicle, corners);
+            SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(corners));
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) KINEMATICS.put(vehicle, kinematics);
@@ -130,6 +134,15 @@ public final class MtsPhysicsHook {
     public static MtsVehicleKinematicsDelta getLatestGroundOperationDelta(Entity vehicle) {
         return MtsVehicleKinematicsDelta.between(
                 POST_FORCE_KINEMATICS.get(vehicle), POST_GROUND.get(vehicle));
+    }
+
+    /**
+     * Returns conservative SI wheel inputs. Grip remains zero until MTS slip,
+     * suspension and tire-grip semantics are calibrated; callers must not
+     * interpret this snapshot as a force-ready replacement configuration.
+     */
+    public static MtsWheelSolverInputAdapter.AdaptedWheels getLatestSolverWheels(Entity vehicle) {
+        return SOLVER_WHEELS.get(vehicle);
     }
 
     public static MtsWheelContactReader.CornerContact[] getLatestCorners(Entity vehicle) {
