@@ -26,6 +26,7 @@ public class MtsVehicleKinematicsReaderTest {
         public double axialVelocity = 4.5;
         public Point headingVector = new Point(0.0, 0.0, 1.0);
         public Orientation orientation = new Orientation();
+        public Point motion = new Point(0.25, 0.5, 0.75);
         public double getMass() { return 1300.0; }
     }
 
@@ -35,7 +36,7 @@ public class MtsVehicleKinematicsReaderTest {
     }
 
     @Test
-    public void readsInheritedMassAndVelocityAlongWithOrientation() throws Exception {
+    public void readsInheritedMassVelocityOrientationAndMotion() throws Exception {
         MtsVehicleKinematicsReader.Snapshot state =
                 MtsVehicleKinematicsReader.read(new Vehicle());
         assertEquals(1300.0, state.reportedMass, 0.0);
@@ -49,6 +50,9 @@ public class MtsVehicleKinematicsReaderTest {
         assertEquals(44.0, state.orientationAngleX, 0.0);
         assertEquals(55.0, state.orientationAngleY, 0.0);
         assertEquals(66.0, state.orientationAngleZ, 0.0);
+        assertEquals(0.25, state.motionX, 0.0);
+        assertEquals(0.5, state.motionY, 0.0);
+        assertEquals(0.75, state.motionZ, 0.0);
     }
 
     @Test
