@@ -39,6 +39,11 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsGroundContactGeometryAdapter.Snapshot> GROUND_CONTACT_GEOMETRY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsGroundContactGeometryAdapter.Snapshot>());
+    private static final Map<Entity, MtsTerrainContactAdapter.Snapshot> TERRAIN_CONTACTS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsTerrainContactAdapter.Snapshot>());
+    private static final Set<Entity> TERRAIN_QUERY_REPORTED =
+            Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
     private static final Map<Entity, MtsVehicleGeometryAdapter.Snapshot> VEHICLE_GEOMETRY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleGeometryAdapter.Snapshot>());
@@ -80,10 +85,22 @@ public final class MtsPhysicsHook {
                         MtsVehicleGeometryAdapter.read(vehicle, kinematics, wheelbasePoints);
                 if (geometry != null) {
                     VEHICLE_GEOMETRY.put(vehicle, geometry);
-                    GROUND_CONTACT_GEOMETRY.put(vehicle,
+                    MtsGroundContactGeometryAdapter.Snapshot groundGeometry =
                             MtsGroundContactGeometryAdapter.adapt(
                                     geometry.originX, geometry.originY, geometry.originZ,
-                                    kinematics, groundContacts));
+                                    kinematics, groundContacts);
+                    GROUND_CONTACT_GEOMETRY.put(vehicle, groundGeometry);
+                    try {
+                        Object mtsWorld = MtsTerrainContactAdapter.findWorldWrapper(vehicle);
+                        TERRAIN_CONTACTS.put(vehicle,
+                                MtsTerrainContactAdapter.query(mtsWorld, groundGeometry));
+                    } catch (ReflectiveOperationException | RuntimeException terrainError) {
+                        synchronized (TERRAIN_QUERY_REPORTED) {
+                            if (TERRAIN_QUERY_REPORTED.add(vehicle)) {
+                                LOGGER.warn("MTS block-ray terrain query unavailable; retaining probe-only contact data.", terrainError);
+                            }
+                        }
+                    }
                 }
                 MtsChassisVelocityAdapter.Velocity velocity =
                         MtsChassisVelocityAdapter.adapt(kinematics);
@@ -187,6 +204,11 @@ public final class MtsPhysicsHook {
     /** Latest world-space MTS lower-probe points; not terrain hit points or tire patches. */
     public static MtsGroundContactGeometryAdapter.Snapshot getLatestGroundContactGeometry(Entity vehicle) {
         return GROUND_CONTACT_GEOMETRY.get(vehicle);
+    }
+
+    /** Latest verified solid-block ray hits below eligible ground probes; not suspension travel. */
+    public static MtsTerrainContactAdapter.Snapshot getLatestTerrainContacts(Entity vehicle) {
+        return TERRAIN_CONTACTS.get(vehicle);
     }
 
     /** Latest world-space wheel reference geometry; not tire contact-patch geometry. */
