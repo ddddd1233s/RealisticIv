@@ -461,6 +461,22 @@ public final class MtsPhysicsHook {
         }
     }
 
+    /** Submits measured four-corner SI contact data after validating travel and tire inputs. */
+    public static boolean submitFourWheelSolverSample(Entity vehicle, long tick,
+            VehicleState state, FourWheelSolver.WheelConfig[] configs,
+            dev.realisticiv.physics.FourWheelContactSample contactSample) {
+        if (vehicle == null || vehicle.world == null || vehicle.world.isRemote) return false;
+        try {
+            MtsFourWheelSolverRuntime.submitSample(vehicle, tick, state, configs,
+                    contactSample, VEHICLE_PROFILES.get(vehicle));
+            return true;
+        } catch (RuntimeException invalidSample) {
+            MtsFourWheelSolverRuntime.clear(vehicle);
+            LOGGER.warn("Rejected incomplete four-wheel SI contact sample.", invalidSample);
+            return false;
+        }
+    }
+
     /** Latest shadow solver result; never written back to the live MTS entity. */
     public static MtsFourWheelSolverRuntime.Result getLatestFourWheelSolverResult(Entity vehicle) {
         return MtsFourWheelSolverRuntime.getLatest(vehicle);

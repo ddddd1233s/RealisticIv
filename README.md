@@ -441,3 +441,10 @@ No values are guessed from MTS friction accumulators or animation speed. A profi
 ### Profile application at solver submission
 
 The registered vehicle profile is applied to detached chassis and wheel-config copies at the exact SI sample submission boundary. Calibrated sprung mass and yaw inertia therefore reach the solver transaction itself, not only a telemetry-side preview. The original runtime overload remains compatible for callers without a profile. Caller-owned DTOs are never mutated.
+
+
+### Validated four-corner SI contact sample contract
+
+External integrations can now submit a `FourWheelContactSample` through the MTS hook/runtime overload. It requires exactly four immutable FL/FR/RL/RR corner measurements: suspension compression and compression velocity, longitudinal slip ratio, tire slip angle, explicitly calibrated surface friction coefficient, physical wheel angular velocity/position, and contact state. The conversion validates finite values, conservative physical input bounds, and each corner's compression/droop travel against its matching `WheelConfig` before the runtime sample is replaced. The contact DTO copies its corner array and creates fresh solver inputs, so callers cannot mutate a queued sample. Invalid input is rejected atomically; the existing raw DTO API remains available for compatibility.
+
+This is a strict SI ingestion contract, not an automatic MTS sensor bridge: MTS collision probe depth, friction accumulators, and animation speed are not promoted to suspension travel, tire slip, or friction coefficient. A pack/runtime integration must supply measured travel, relative tire slip, and calibrated surface grip. Solver execution remains shadow-only and stock MTS movement is unchanged.

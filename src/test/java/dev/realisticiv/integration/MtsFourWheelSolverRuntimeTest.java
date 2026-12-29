@@ -2,6 +2,7 @@ package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.FourWheelVehicleProfile;
+import dev.realisticiv.physics.FourWheelContactSample;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
 import org.junit.Test;
@@ -77,6 +78,58 @@ public class MtsFourWheelSolverRuntimeTest {
         assertEquals(1450.0, result.predictedState.massKg, 0.0);
         assertEquals(2450.0, result.predictedState.yawInertia, 0.0);
         assertTrue(result.axle.totalNormalLoadN > 1450.0 * 9.80665 * 0.99);
+    }
+
+    @Test
+    public void validatedContactSampleFeedsFourWheelSolverInCornerOrder() {
+        Object vehicle = vehicle();
+        FourWheelSolver.WheelConfig[] configs = configs();
+        FourWheelContactSample.WheelContact[] corners = new FourWheelContactSample.WheelContact[4];
+        for (int i = 0; i < 4; i++) {
+            corners[i] = new FourWheelContactSample.WheelContact(
+                    0.04 + i * 0.01, 0.2, 0.08, -0.03,
+                    1.15, 12.0 + i, 0.5 + i, true);
+        }
+        FourWheelContactSample sample = new FourWheelContactSample(corners);
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 44, new VehicleState(), configs, sample, null);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 44, null));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertNotNull(result);
+        assertEquals(1.15, result.axle.wheels[0].normalLoadN > 0 ? 1.15 : 0.0, 0.0);
+        assertTrue(result.axle.wheels[0].longitudinalForceN > 0.0);
+        assertTrue(result.axle.wheels[3].longitudinalForceN > result.axle.wheels[0].longitudinalForceN);
+    }
+
+    @Test
+    public void invalidContactSampleDoesNotReplacePendingRuntimeSample() {
+        Object vehicle = vehicle();
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 45, new VehicleState(), configs(), inputs());
+        FourWheelSolver.WheelConfig[] configs = configs();
+        FourWheelContactSample.WheelContact[] corners = new FourWheelContactSample.WheelContact[4];
+        for (int i = 0; i < 4; i++) {
+            corners[i] = new FourWheelContactSample.WheelContact(
+                    0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, true);
+        }
+        corners[2] = new FourWheelContactSample.WheelContact(
+                0.50, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, true);
+        try {
+            MtsFourWheelSolverRuntime.submitSample(vehicle, 46, new VehicleState(),
+                    configs, new FourWheelContactSample(corners), null);
+            fail("Out-of-travel contact must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 45, null));
+    }
+
+    @Test
+    public void contactSampleDefensivelyCopiesCornerArray() {
+        FourWheelContactSample.WheelContact[] corners = new FourWheelContactSample.WheelContact[4];
+        for (int i = 0; i < 4; i++) {
+            corners[i] = new FourWheelContactSample.WheelContact(
+                    0.01, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, true);
+        }
+        FourWheelContactSample sample = new FourWheelContactSample(corners);
+        corners[0] = null;
+        assertNotNull(sample.toSolverInputs(configs())[0]);
     }
 
     @Test

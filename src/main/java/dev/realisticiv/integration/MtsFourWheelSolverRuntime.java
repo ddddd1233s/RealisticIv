@@ -82,6 +82,19 @@ public final class MtsFourWheelSolverRuntime {
         submitSample(vehicle, tick, state, configs, inputs, null);
     }
 
+    /**
+     * Publishes a validated four-corner contact sample. Travel is checked against
+     * the matching wheel calibration before any runtime state is replaced.
+     */
+    public static void submitSample(Object vehicle, long tick, VehicleState state,
+                                    FourWheelSolver.WheelConfig[] configs,
+                                    dev.realisticiv.physics.FourWheelContactSample contactSample,
+                                    FourWheelVehicleProfile profile) {
+        if (contactSample == null) throw new IllegalArgumentException("A four-wheel contact sample is required");
+        FourWheelSolver.WheelInput[] inputs = contactSample.toSolverInputs(configs);
+        submitSample(vehicle, tick, state, configs, inputs, profile);
+    }
+
     /** Applies an optional immutable vehicle profile to detached sample copies. */
     public static void submitSample(Object vehicle, long tick, VehicleState state,
                                     FourWheelSolver.WheelConfig[] configs,
