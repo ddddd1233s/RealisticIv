@@ -1,0 +1,112 @@
+package dev.realisticiv.physics;
+
+/**
+ * Explicit, immutable SI calibration for one four-wheel vehicle model.
+ *
+ * Values are never inferred from MTS animation/friction fields. Register a
+ * profile only when its dimensions and tire/suspension measurements are known.
+ * Corner order is FL, FR, RL, RR; x is forward and y is left.
+ */
+public final class FourWheelVehicleProfile {
+    private final double sprungMassKg;
+    private final double yawInertiaKgM2;
+    private final FourWheelSolver.WheelConfig[] wheels;
+
+    public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
+                                   FourWheelSolver.WheelConfig[] wheelConfigs) {
+        if (!finitePositive(sprungMassKg) || !finitePositive(yawInertiaKgM2)
+                || wheelConfigs == null || wheelConfigs.length != 4) {
+            throw new IllegalArgumentException("Profile requires positive SI mass/inertia and four wheel configs");
+        }
+        this.sprungMassKg = sprungMassKg;
+        this.yawInertiaKgM2 = yawInertiaKgM2;
+        this.wheels = new FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < 4; i++) this.wheels[i] = validatedCopy(wheelConfigs[i]);
+    }
+
+    public double getSprungMassKg() { return sprungMassKg; }
+    public double getYawInertiaKgM2() { return yawInertiaKgM2; }
+
+    /** Returns detached wheel calibration DTOs in FL, FR, RL, RR order. */
+    public FourWheelSolver.WheelConfig[] copyWheelConfigs() {
+        FourWheelSolver.WheelConfig[] copy = new FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < 4; i++) copy[i] = copy(wheels[i]);
+        return copy;
+    }
+
+    /**
+     * Applies only calibrated chassis mass/inertia and wheel physical constants.
+     * Dynamic steering and drivetrain/brake torques remain owned by live adapters.
+     */
+    public void applyTo(VehicleState state, FourWheelSolver.WheelConfig[] target) {
+        if (state == null || target == null || target.length != 4) {
+            throw new IllegalArgumentException("Vehicle state and exactly four target wheels are required");
+        }
+        for (int i = 0; i < 4; i++) {
+            if (target[i] == null) throw new IllegalArgumentException("Target wheel config cannot be null");
+        }
+        state.massKg = sprungMassKg;
+        state.yawInertia = yawInertiaKgM2;
+        for (int i = 0; i < 4; i++) {
+            FourWheelSolver.WheelConfig from = wheels[i];
+            FourWheelSolver.WheelConfig to = target[i];
+            to.springRateNpm = from.springRateNpm;
+            to.damperRateNspm = from.damperRateNspm;
+            to.maxCompressionM = from.maxCompressionM;
+            to.maxDroopM = from.maxDroopM;
+            to.longitudinalStiffnessN = from.longitudinalStiffnessN;
+            to.corneringStiffnessN = from.corneringStiffnessN;
+            to.wheelRadiusM = from.wheelRadiusM;
+            to.wheelInertiaKgM2 = from.wheelInertiaKgM2;
+            to.xM = from.xM;
+            to.yM = from.yM;
+        }
+    }
+
+    private static FourWheelSolver.WheelConfig validatedCopy(FourWheelSolver.WheelConfig source) {
+        if (source == null || !finiteNonNegative(source.springRateNpm)
+                || !finiteNonNegative(source.damperRateNspm)
+                || !finitePositive(source.maxCompressionM)
+                || !finiteNonNegative(source.maxDroopM)
+                || !finiteNonNegative(source.longitudinalStiffnessN)
+                || !finiteNonNegative(source.corneringStiffnessN)
+                || !finitePositive(source.wheelRadiusM)
+                || source.wheelRadiusM > 2.0
+                || !finitePositive(source.wheelInertiaKgM2)
+                || !Double.isFinite(source.xM) || !Double.isFinite(source.yM)) {
+            throw new IllegalArgumentException("Wheel profile contains invalid SI values");
+        }
+        FourWheelSolver.WheelConfig copy = copy(source);
+        // Torque and steering are live inputs, not persistent calibration.
+        copy.steerAngleRad = 0.0;
+        copy.driveTorqueNm = 0.0;
+        copy.brakeTorqueNm = 0.0;
+        return copy;
+    }
+
+    private static FourWheelSolver.WheelConfig copy(FourWheelSolver.WheelConfig source) {
+        FourWheelSolver.WheelConfig copy = new FourWheelSolver.WheelConfig();
+        copy.springRateNpm = source.springRateNpm;
+        copy.damperRateNspm = source.damperRateNspm;
+        copy.maxCompressionM = source.maxCompressionM;
+        copy.maxDroopM = source.maxDroopM;
+        copy.longitudinalStiffnessN = source.longitudinalStiffnessN;
+        copy.corneringStiffnessN = source.corneringStiffnessN;
+        copy.wheelRadiusM = source.wheelRadiusM;
+        copy.wheelInertiaKgM2 = source.wheelInertiaKgM2;
+        copy.xM = source.xM;
+        copy.yM = source.yM;
+        copy.steerAngleRad = source.steerAngleRad;
+        copy.driveTorqueNm = source.driveTorqueNm;
+        copy.brakeTorqueNm = source.brakeTorqueNm;
+        return copy;
+    }
+
+    private static boolean finitePositive(double value) {
+        return Double.isFinite(value) && value > 0.0;
+    }
+
+    private static boolean finiteNonNegative(double value) {
+        return Double.isFinite(value) && value >= 0.0;
+    }
+}

@@ -9,6 +9,7 @@ import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.WheelRotationState;
+import dev.realisticiv.physics.FourWheelVehicleProfile;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -31,6 +32,9 @@ public final class MtsPhysicsHook {
     /** Per-vehicle SI chassis state hydrated from the current MTS server tick. */
     private static final Map<Entity, VehicleState> SOLVER_CHASSIS_STATE =
             Collections.synchronizedMap(new WeakHashMap<Entity, VehicleState>());
+    /** Explicit calibrated profiles keyed weakly by live MTS vehicle entity. */
+    private static final Map<Entity, FourWheelVehicleProfile> VEHICLE_PROFILES =
+            Collections.synchronizedMap(new WeakHashMap<Entity, FourWheelVehicleProfile>());
     /** Persistent physical wheel rotation survives per-tick telemetry re-adaptation. */
     private static final Map<Entity, WheelRotationState> WHEEL_ROTATION =
             Collections.synchronizedMap(new WeakHashMap<Entity, WheelRotationState>());
@@ -122,6 +126,11 @@ public final class MtsPhysicsHook {
             LATEST.put(vehicle, corners);
             SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(
                     corners, getOrCreateWheelRotationState(vehicle)));
+            FourWheelVehicleProfile registeredProfile = VEHICLE_PROFILES.get(vehicle);
+            if (registeredProfile != null) {
+                MtsWheelSolverInputAdapter.AdaptedWheels adapted = SOLVER_WHEELS.get(vehicle);
+                registeredProfile.applyTo(new VehicleState(), adapted.configs);
+            }
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) {
@@ -197,6 +206,12 @@ public final class MtsPhysicsHook {
                             vehicle.posX, vehicle.posZ,
                             angularVelocity.worldYRadPerSecond, solverState)) {
                         SOLVER_CHASSIS_STATE.remove(vehicle);
+                    } else {
+                        FourWheelVehicleProfile profile = VEHICLE_PROFILES.get(vehicle);
+                        if (profile != null) {
+                            profile.applyTo(solverState,
+                                    SOLVER_WHEELS.get(vehicle).configs);
+                        }
                     }
                 } else {
                     SOLVER_CHASSIS_STATE.remove(vehicle);
@@ -513,6 +528,26 @@ public final class MtsPhysicsHook {
             }
             return state;
         }
+    }
+
+    /**
+     * Registers an explicit per-vehicle SI calibration. Passing null removes it.
+     * The profile is immutable and weak-keyed; stock MTS physics is unaffected.
+     */
+    public static void registerVehiclePhysicsProfile(Entity vehicle,
+                                                       FourWheelVehicleProfile profile) {
+        if (vehicle == null) throw new IllegalArgumentException("Vehicle is required");
+        if (profile == null) VEHICLE_PROFILES.remove(vehicle);
+        else VEHICLE_PROFILES.put(vehicle, profile);
+    }
+
+    /** Returns the immutable profile registered for this vehicle, or null. */
+    public static FourWheelVehicleProfile getVehiclePhysicsProfile(Entity vehicle) {
+        return vehicle == null ? null : VEHICLE_PROFILES.get(vehicle);
+    }
+
+    public static void clearVehiclePhysicsProfile(Entity vehicle) {
+        if (vehicle != null) VEHICLE_PROFILES.remove(vehicle);
     }
 
     /** Persistent physical wheel state for this vehicle, never sourced from MTS animation. */

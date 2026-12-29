@@ -429,3 +429,10 @@ The runtime exposes the predicted chassis state, per-corner tire/suspension forc
 ## Persistent four-wheel solver rotation handoff
 
 After a successful tick-bound shadow solver transaction, its four physical wheel angular velocities and accumulated angles are committed atomically into the existing weak-keyed per-vehicle `WheelRotationState`. The next MTS pre-force adaptation restores those values into the solver wheel inputs, so wheel inertia and rotation continue across ticks rather than restarting from zero. The commit accepts detached result arrays, validates all eight values before changing state, and leaves the previous wheel state intact on invalid input. This remains RealisticIV-only wheel state; it does not overwrite MTS animation fields or entity motion.
+
+
+## Explicit per-vehicle SI calibration profiles
+
+External pack integrations can register a `FourWheelVehicleProfile` for an MTS entity through `MtsPhysicsHook.registerVehiclePhysicsProfile(entity, profile)`. A profile requires a positive sprung mass and yaw inertia plus exactly four fully validated wheel calibrations in FL/FR/RL/RR order: axle position, spring/damper rates, compression/droop limits, tire stiffness, wheel radius and wheel rotational inertia. Profiles are immutable and stored in a weak-keyed entity registry. The pre-force adapter applies their static chassis and wheel constants while preserving live steering and drivetrain/brake torque inputs. Passing null to the registration method or calling `clearVehiclePhysicsProfile` removes the calibration.
+
+No values are guessed from MTS friction accumulators or animation speed. A profile alone does not make the sample force-ready: measured suspension travel, tire slip and calibrated surface grip are still required before a complete SI sample can be submitted to the shadow solver. The original MTS movement remains active.
