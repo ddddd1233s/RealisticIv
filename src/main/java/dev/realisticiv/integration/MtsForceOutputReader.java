@@ -32,15 +32,20 @@ public final class MtsForceOutputReader {
         }
 
         public double getThrustMagnitude() {
-            return Math.sqrt(thrustX * thrustX + thrustY * thrustY + thrustZ * thrustZ);
+            return vectorMagnitude(thrustX, thrustY, thrustZ);
         }
 
         public double getTorqueMagnitude() {
-            return Math.sqrt(torqueX * torqueX + torqueY * torqueY + torqueZ * torqueZ);
+            return vectorMagnitude(torqueX, torqueY, torqueZ);
         }
     }
 
     private MtsForceOutputReader() { }
+
+    /** Scaled Euclidean norm; avoids intermediate square overflow/underflow. */
+    static double vectorMagnitude(double x, double y, double z) {
+        return Math.hypot(Math.hypot(x, y), z);
+    }
 
     public static Snapshot read(Object vehicle) throws ReflectiveOperationException {
         if (vehicle == null) return null;
