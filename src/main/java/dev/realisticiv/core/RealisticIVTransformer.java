@@ -7,8 +7,6 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
-import org.objectweb.asm.tree.JumpInsnNode;
-import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -31,10 +29,9 @@ public final class RealisticIVTransformer implements IClassTransformer {
 
         try {
             ClassNode classNode = new ClassNode(Opcodes.ASM5);
-            new ClassReader(basicClass).accept(classNode, 0);
+            new ClassReader(basicClass).accept(classNode, ClassReader.EXPAND_FRAMES);
             boolean forceHookInjected = false;
             boolean groundHookInjected = false;
-            LabelNode groundSkipLabel = null;
 
             for (MethodNode method : classNode.methods) {
                 if (!"update".equals(method.name) || !"()V".equals(method.desc)) continue;
@@ -57,20 +54,11 @@ public final class RealisticIVTransformer implements IClassTransformer {
                                 "afterMtsForces", "(Ljava/lang/Object;)V", false));
                         method.instructions.insert(instruction, after);
                         forceHookInjected = true;
-                    } else if ("performGroundOperations".equals(call.name) && groundSkipLabel == null) {
-                        // Default dispatcher returns true, preserving stock MTS behavior.
-                        // A registered replacement may suppress the original call only on success.
-                        groundSkipLabel = new LabelNode();
-                        InsnList guard = new InsnList();
-                        guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
-                        guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
-                                "shouldRunStockGroundOperations", "(Ljava/lang/Object;)Z", false));
-                        guard.add(new JumpInsnNode(Opcodes.IFEQ, groundSkipLabel));
-                        method.instructions.insertBefore(instruction, guard);
-
+                    } else if ("performGroundOperations".equals(call.name) && !groundHookInjected) {
+                        // Do not insert a conditional branch into MTS update(): its control-flow
+                        // frames differ across supported MTS builds and can fail Java 8 verification.
+                        // Keep stock ground operations intact; observe the completed operation only.
                         InsnList afterGround = new InsnList();
-                        // Both paths (stock and replacement) converge before post-ground telemetry.
-                        afterGround.add(groundSkipLabel);
                         afterGround.add(new VarInsnNode(Opcodes.ALOAD, 0));
                         afterGround.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK,
                                 "afterMtsGroundOperations", "(Ljava/lang/Object;)V", false));
@@ -90,14 +78,11 @@ public final class RealisticIVTransformer implements IClassTransformer {
                         + "installing force telemetry only.");
             }
 
-            // The injected IFEQ creates a new basic-block target. Recompute StackMapTable
-            // frames as well as max stack/locals, otherwise Java 8 may reject the MTS class
-            // with VerifyError when a vehicle is first loaded (including pack vehicles).
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
             classNode.accept(writer);
             MtsTransformerStatus.markInstalled();
             System.out.println("[RealisticIV] Installed MTS pre/post-force hooks"
-                    + (groundHookInjected ? " and guarded ground-operation hook." : "."));
+                    + (groundHookInjected ? " and post-ground telemetry hook." : "."));
             return writer.toByteArray();
         } catch (Throwable error) {
             System.err.println("[RealisticIV] Could not transform MTS vehicle update; "
