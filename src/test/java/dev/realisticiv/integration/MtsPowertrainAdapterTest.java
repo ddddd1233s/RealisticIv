@@ -129,10 +129,13 @@ public class MtsPowertrainAdapterTest {
     }
 
     @Test
-    public void refusesEngineAndTopologyCountMismatch() {
+    public void supportsMultipleEnginesWhenAnEngineHasNoDrivenWheels() {
         Vehicle v = vehicle(true);
         v.engines.add(new Engine());
-        assertNull(MtsPowertrainAdapter.adapt(v,
-                new MtsPowertrainAdapter.EngineProfile[] {profile(), profile()}));
+        PowertrainTorqueDistributor.Result result = MtsPowertrainAdapter.adapt(v,
+                new MtsPowertrainAdapter.EngineProfile[] {profile(), profile()});
+        assertNotNull(result);
+        assertArrayEquals(new double[] {1080, 1080, 0, 0},
+                result.wheelDriveTorqueNm, 1.0e-9);
     }
 }

@@ -38,7 +38,7 @@ public class PowertrainTorqueDistributorTest {
                 });
         assertArrayEquals(new double[] {1080, 1080, 0, 0}, result.wheelDriveTorqueNm, 1.0e-9);
         assertEquals(200, result.engineCrankTorqueNm[0], 0);
-        assertEquals(4320, result.engineOutputTorqueNm[0], 0);
+        assertEquals(2160, result.engineOutputTorqueNm[0], 0);
     }
 
     @Test
