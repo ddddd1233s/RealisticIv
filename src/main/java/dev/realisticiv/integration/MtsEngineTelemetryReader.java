@@ -80,6 +80,15 @@ public final class MtsEngineTelemetryReader {
      * means this is not a supported powered-vehicle sample and returns null.
      */
     public static Snapshot read(Object vehicle) throws ReflectiveOperationException {
+        try {
+            return readInternal(vehicle);
+        } catch (NoSuchFieldException | IllegalArgumentException unavailable) {
+            // Non-powered entities and unsupported MTS variants have no engine telemetry.
+            return null;
+        }
+    }
+
+    private static Snapshot readInternal(Object vehicle) throws ReflectiveOperationException {
         if (vehicle == null) return null;
         Object engineList = readField(vehicle, "engines");
         if (!(engineList instanceof Iterable<?>)) return null;
