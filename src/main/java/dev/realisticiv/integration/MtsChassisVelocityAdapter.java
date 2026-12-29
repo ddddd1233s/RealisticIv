@@ -91,12 +91,12 @@ public final class MtsChassisVelocityAdapter {
     /** Scale-first normalization also handles finite vectors whose true norm exceeds Double.MAX_VALUE. */
     private static double[] normalized(double x, double y, double z) {
         double scale = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
-        if (!finite(scale) || scale <= 1.0E-9) return null;
+        if (!finite(scale) || scale == 0.0) return null;
         double sx = x / scale;
         double sy = y / scale;
         double sz = z / scale;
         double length = Math.hypot(Math.hypot(sx, sy), sz);
-        if (!finite(length) || length == 0.0) return null;
+        if (!finite(length) || length == 0.0 || scale <= 1.0E-9 / length) return null;
         return new double[] {sx / length, sy / length, sz / length};
     }
 
