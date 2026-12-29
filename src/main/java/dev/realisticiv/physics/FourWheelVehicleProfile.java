@@ -11,21 +11,33 @@ public final class FourWheelVehicleProfile {
     private final double sprungMassKg;
     private final double yawInertiaKgM2;
     private final FourWheelSolver.WheelConfig[] wheels;
+    private final ChassisAttitudeModel.Config attitude;
 
     public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
                                    FourWheelSolver.WheelConfig[] wheelConfigs) {
+        this(sprungMassKg, yawInertiaKgM2, wheelConfigs, new ChassisAttitudeModel.Config());
+    }
+
+    /** Creates a vehicle profile with explicit sprung-body roll/pitch calibration. */
+    public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
+                                   FourWheelSolver.WheelConfig[] wheelConfigs,
+                                   ChassisAttitudeModel.Config attitudeConfig) {
         if (!finitePositive(sprungMassKg) || !finitePositive(yawInertiaKgM2)
-                || wheelConfigs == null || wheelConfigs.length != 4) {
+                || wheelConfigs == null || wheelConfigs.length != 4 || attitudeConfig == null) {
             throw new IllegalArgumentException("Profile requires positive SI mass/inertia and four wheel configs");
         }
         this.sprungMassKg = sprungMassKg;
         this.yawInertiaKgM2 = yawInertiaKgM2;
+        attitudeConfig.validate();
+        this.attitude = attitudeConfig.copy();
         this.wheels = new FourWheelSolver.WheelConfig[4];
         for (int i = 0; i < 4; i++) this.wheels[i] = validatedCopy(wheelConfigs[i]);
     }
 
     public double getSprungMassKg() { return sprungMassKg; }
     public double getYawInertiaKgM2() { return yawInertiaKgM2; }
+    /** Returns a detached, validated sprung-body roll/pitch calibration. */
+    public ChassisAttitudeModel.Config copyAttitudeConfig() { return attitude.copy(); }
 
     /** Returns detached wheel calibration DTOs in FL, FR, RL, RR order. */
     public FourWheelSolver.WheelConfig[] copyWheelConfigs() {

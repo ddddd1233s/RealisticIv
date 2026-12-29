@@ -60,13 +60,16 @@ public final class MtsFourWheelSolverRuntime {
         final VehicleState state;
         final FourWheelSolver.WheelConfig[] configs;
         final FourWheelSolver.WheelInput[] inputs;
+        final ChassisAttitudeModel.Config attitudeConfig;
 
         Sample(long tick, VehicleState state, FourWheelSolver.WheelConfig[] configs,
-               FourWheelSolver.WheelInput[] inputs) {
+               FourWheelSolver.WheelInput[] inputs,
+               ChassisAttitudeModel.Config attitudeConfig) {
             this.tick = tick;
             this.state = state;
             this.configs = configs;
             this.inputs = inputs;
+            this.attitudeConfig = attitudeConfig.copy();
         }
     }
 
@@ -124,7 +127,9 @@ public final class MtsFourWheelSolverRuntime {
                 entry = new Entry();
                 VEHICLES.put(vehicle, entry);
             }
-            entry.sample = new Sample(tick, stateCopy, configCopies, inputCopies);
+            ChassisAttitudeModel.Config attitudeConfig = profile == null
+                    ? new ChassisAttitudeModel.Config() : profile.copyAttitudeConfig();
+            entry.sample = new Sample(tick, stateCopy, configCopies, inputCopies, attitudeConfig);
             entry.result = null;
         }
     }
@@ -163,7 +168,7 @@ public final class MtsFourWheelSolverRuntime {
                 VerticalChassisDynamics.State verticalState = nextVertical.step(tick,
                         workingState.massKg, axle, PhysicsEngine.fixedStepSeconds());
                 ChassisAttitudeModel.State attitudeState = nextAttitude.step(axle,
-                        new ChassisAttitudeModel.Config(), PhysicsEngine.fixedStepSeconds());
+                        sample.attitudeConfig, PhysicsEngine.fixedStepSeconds());
                 Result result = new Result(tick, workingState, axle, workingInputs,
                         verticalState, attitudeState);
                 entry.vertical = nextVertical;

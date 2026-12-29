@@ -33,11 +33,31 @@ public class FourWheelVehicleProfileTest {
         FourWheelSolver.WheelConfig[] target = wheels();
         profile.applyTo(state, target);
         assertEquals(1325, state.massKg, 0.0);
+        assertEquals(650.0, profile.copyAttitudeConfig().rollInertiaKgM2, 0.0);
         assertEquals(2100, state.yawInertia, 0.0);
         assertEquals(30000, target[0].springRateNpm, 0.0);
         assertEquals(0.31, target[0].wheelRadiusM, 0.0);
         assertEquals(1000, target[0].driveTorqueNm, 0.0);
         assertEquals(0.2, target[0].steerAngleRad, 0.0);
+    }
+
+    @Test
+    public void sprungBodyAttitudeCalibrationIsDefensivelyCopied() {
+        FourWheelSolver.WheelConfig[] wheelConfigs = wheels();
+        ChassisAttitudeModel.Config attitude = new ChassisAttitudeModel.Config();
+        attitude.rollInertiaKgM2 = 910.0;
+        attitude.pitchInertiaKgM2 = 2100.0;
+        attitude.rollDampingNms = 2400.0;
+        attitude.maxRollRad = 0.28;
+        FourWheelVehicleProfile profile =
+                new FourWheelVehicleProfile(1300.0, 1700.0, wheelConfigs, attitude);
+        attitude.rollInertiaKgM2 = 1.0;
+        ChassisAttitudeModel.Config copy = profile.copyAttitudeConfig();
+        assertEquals(910.0, copy.rollInertiaKgM2, 0.0);
+        assertEquals(2100.0, copy.pitchInertiaKgM2, 0.0);
+        assertEquals(2400.0, copy.rollDampingNms, 0.0);
+        copy.rollInertiaKgM2 = 2.0;
+        assertEquals(910.0, profile.copyAttitudeConfig().rollInertiaKgM2, 0.0);
     }
 
     @Test

@@ -13,6 +13,13 @@ public final class ChassisAttitudeModel {
         public double pitchDampingNms = 3200.0;
         public double maxRollRad = 0.35;
         public double maxPitchRad = 0.25;
+        public Config copy() {
+            Config c = new Config();
+            c.rollInertiaKgM2=rollInertiaKgM2; c.pitchInertiaKgM2=pitchInertiaKgM2;
+            c.rollDampingNms=rollDampingNms; c.pitchDampingNms=pitchDampingNms;
+            c.maxRollRad=maxRollRad; c.maxPitchRad=maxPitchRad;
+            return c;
+        }
         public void validate() {
             if (!positive(rollInertiaKgM2) || !positive(pitchInertiaKgM2)
                     || !nonNegative(rollDampingNms) || !nonNegative(pitchDampingNms)

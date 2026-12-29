@@ -488,3 +488,8 @@ This is a calibrated SI heave state component. It does not invent ground height 
 ## Per-vehicle runtime integration of heave and body attitude
 
 The shadow four-wheel runtime now keeps independent weak-keyed vertical and roll/pitch model state for each vehicle. After a valid four-corner solver transaction, it advances heave from total normal support and body attitude from suspension reaction moments using the same fixed timestep. The immutable result publishes tire/suspension forces, vertical state and attitude together. Both stateful models are copied before stepping and committed only when the complete transaction succeeds, preventing partial per-tick state advancement. This remains diagnostic/shadow output: no vertical position, roll or pitch is written to the live MTS entity until a verified MTS movement adapter is available.
+
+
+## Per-vehicle sprung-body attitude calibration
+
+`FourWheelVehicleProfile` optionally carries explicit roll/pitch inertia, damping and angular travel limits alongside mass, yaw inertia and four wheel calibrations. Existing profile constructors remain compatible and use conservative defaults. The profile stores a validated defensive copy, and each solver sample snapshots that calibration before the tick executes, so caller-owned settings cannot affect an in-flight transaction. Different vehicles can therefore use different body roll/pitch response without sharing mutable configuration. Values must be measured or tuned per vehicle; defaults are not claimed to match every pack vehicle.
