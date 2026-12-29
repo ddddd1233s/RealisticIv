@@ -37,4 +37,27 @@ public class MtsPhysicsHookTelemetryTest {
         assertFalse(snapshots.containsKey("vehicle-a"));
         assertEquals("current", snapshots.get("vehicle-b"));
     }
+    @Test
+    public void beginningNewUpdateClearsEveryPreviousPostStepBoundary() {
+        Map<String, String> forceOutput = new HashMap<String, String>();
+        Map<String, String> postForce = new HashMap<String, String>();
+        Map<String, String> postGround = new HashMap<String, String>();
+        forceOutput.put("vehicle-a", "previous force");
+        postForce.put("vehicle-a", "previous post-force");
+        postGround.put("vehicle-a", "previous post-ground");
+        forceOutput.put("vehicle-b", "other vehicle");
+        postForce.put("vehicle-b", "other vehicle");
+        postGround.put("vehicle-b", "other vehicle");
+
+        MtsPhysicsHook.clearPostStepTelemetry(
+                forceOutput, postForce, postGround, "vehicle-a");
+
+        assertFalse(forceOutput.containsKey("vehicle-a"));
+        assertFalse(postForce.containsKey("vehicle-a"));
+        assertFalse(postGround.containsKey("vehicle-a"));
+        assertEquals("other vehicle", forceOutput.get("vehicle-b"));
+        assertEquals("other vehicle", postForce.get("vehicle-b"));
+        assertEquals("other vehicle", postGround.get("vehicle-b"));
+    }
+
 }
