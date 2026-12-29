@@ -529,3 +529,18 @@ A complete SI `FourWheelContactSample` marks its measured channels, while
 solver-owned wheel rotation is marked separately. Missing provenance on even
 one corner keeps stock MTS ground operations active. This is a safety gate,
 not a claim that stock MTS already exposes suspension travel or tire slip.
+
+
+## Explicit terrain-to-tire grip calibration
+
+MTS block slipperiness is exposed as a terrain property, not as a tire friction
+coefficient. RealisticIV therefore never treats slipperiness as `mu` directly.
+A vehicle may register an explicit `MtsSurfaceGripCalibration` table mapping
+known MTS slipperiness values to calibrated dimensionless tire-road grip
+coefficients. The resolver applies a value only when the corresponding FL/FR/RL/RR
+ground box is a usable solid-road contact and a solid block ray hit exists.
+Unknown values, liquid contacts, entity contacts, and missing ray hits remain
+un calibrated (NaN at the resolver and zero/false in solver input). This feeds
+measured/calibrated road grip into the wheel solver without pretending MTS
+provides suspension travel or tire slip; those independent provenance gates
+remain mandatory for live replacement.

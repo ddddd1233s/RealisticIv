@@ -34,6 +34,8 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, VehicleState> SOLVER_CHASSIS_STATE =
             Collections.synchronizedMap(new WeakHashMap<Entity, VehicleState>());
     /** Explicit calibrated profiles keyed weakly by live MTS vehicle entity. */
+    private static final Map<Entity, MtsSurfaceGripCalibration> SURFACE_GRIP_CALIBRATIONS =
+            Collections.synchronizedMap(new WeakHashMap<Entity, MtsSurfaceGripCalibration>());
     private static final Map<Entity, FourWheelVehicleProfile> VEHICLE_PROFILES =
             Collections.synchronizedMap(new WeakHashMap<Entity, FourWheelVehicleProfile>());
     /** Independent per-vehicle suspension travel history, fed only by measured geometry. */
@@ -154,6 +156,11 @@ public final class MtsPhysicsHook {
                         MtsTerrainContactAdapter.Snapshot terrain =
                                 MtsTerrainContactAdapter.query(mtsWorld, groundGeometry);
                         TERRAIN_CONTACTS.put(vehicle, terrain);
+                        MtsWheelSolverInputAdapter.AdaptedWheels wheelInputs = SOLVER_WHEELS.get(vehicle);
+                        MtsSurfaceGripCalibration gripCalibration = SURFACE_GRIP_CALIBRATIONS.get(vehicle);
+                        if (wheelInputs != null && gripCalibration != null) {
+                            gripCalibration.applyToInputs(terrain, groundContacts, wheelInputs.inputs);
+                        }
                         MtsTerrainClearanceTracker tracker;
                         synchronized (TERRAIN_CLEARANCE_TRACKERS) {
                             tracker = TERRAIN_CLEARANCE_TRACKERS.get(vehicle);
@@ -442,6 +449,19 @@ public final class MtsPhysicsHook {
     /** Registers explicit pack-specific SI engine profiles for this live vehicle. */
     public static void registerPowertrainProfiles(Entity vehicle, MtsPowertrainAdapter.EngineProfile[] profiles) {
         MtsPowertrainRuntime.register(vehicle, profiles);
+    }
+
+    /** Registers an explicit per-vehicle mapping from MTS block slipperiness to tire-road friction coefficient. */
+    public static void registerSurfaceGripCalibration(Entity vehicle, MtsSurfaceGripCalibration calibration) {
+        if (vehicle == null || calibration == null) {
+            throw new IllegalArgumentException("Vehicle and explicit surface-grip calibration are required");
+        }
+        SURFACE_GRIP_CALIBRATIONS.put(vehicle, calibration.copy());
+    }
+
+    /** Removes the per-vehicle surface-grip mapping; unknown surfaces remain uncalibrated. */
+    public static void unregisterSurfaceGripCalibration(Entity vehicle) {
+        if (vehicle != null) SURFACE_GRIP_CALIBRATIONS.remove(vehicle);
     }
 
     /** Removes this vehicle's pack profile and cached torque output. */
