@@ -73,7 +73,10 @@ public final class MtsPhysicsHook {
     public static void beforeMtsForces(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
-        if (vehicle.world == null || vehicle.world.isRemote) return;
+        if (vehicle.world == null || vehicle.world.isRemote) {
+            invalidatePreForceTelemetry(vehicle);
+            return;
+        }
         try {
             MtsWheelContactReader.CornerContact[] corners =
                     MtsWheelContactReader.readCorners(vehicle);
@@ -190,6 +193,9 @@ public final class MtsPhysicsHook {
         GROUND_CONTACT_GEOMETRY.remove(vehicle);
         VEHICLE_GEOMETRY.remove(vehicle);
         KINEMATICS.remove(vehicle);
+        POST_FORCE_KINEMATICS.remove(vehicle);
+        POST_GROUND.remove(vehicle);
+        FORCE_OUTPUT.remove(vehicle);
         invalidateTerrainTelemetry(vehicle);
     }
 
