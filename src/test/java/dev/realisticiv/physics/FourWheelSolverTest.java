@@ -79,6 +79,48 @@ public class FourWheelSolverTest {
     }
 
     @Test
+    public void airborneWheelStillIntegratesDriveBrakeAndRotation() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[0].wheelAngularVelocityRadps = 10.0;
+        config[0].driveTorqueNm = 12.0;
+        config[0].brakeTorqueNm = 2.0;
+        config[0].wheelInertiaKgM2 = 2.0;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 0.1);
+
+        // Net torque is 10 N m, giving +5 rad/s^2 for 0.1 s.
+        assertEquals(5.0, result.wheels[0].wheelAngularAccelerationRadps2, 0.0);
+        assertEquals(10.5, result.wheels[0].wheelAngularVelocityRadps, 1.0e-12);
+        assertEquals(1.025, result.wheels[0].wheelAngularDisplacementRad, 1.0e-12);
+        assertEquals(0.0, result.wheels[0].normalLoadN, 0.0);
+        assertEquals(0.0, result.forceXNewtons, 0.0);
+    }
+
+    @Test
+    public void contactingWheelUsesGripLimitedRoadReactionInSpinIntegration() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].wheelAngularVelocityRadps = 0.0;
+        input[0].wheelAngularVelocityRadps = 4.0;
+        input[0].slipRatio = 1.0;
+        input[0].surfaceGrip = 0.1;
+        config[0].driveTorqueNm = 0.0;
+        config[0].wheelInertiaKgM2 = 1.0;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1200.0, 0.02);
+
+        assertTrue(result.wheels[0].wheelAngularAccelerationRadps2 < 0.0);
+        assertEquals(4.0 + result.wheels[0].wheelAngularAccelerationRadps2 * 0.02,
+                result.wheels[0].wheelAngularVelocityRadps, 1.0e-12);
+        assertEquals((4.0 + result.wheels[0].wheelAngularVelocityRadps) * 0.01,
+                result.wheels[0].wheelAngularDisplacementRad, 1.0e-12);
+    }
+
+    @Test
     public void nonFiniteSlipInputsDoNotPoisonTheSolver() {
         FourWheelSolver.WheelInput[] input = contacts();
         input[0].slipRatio = Double.NaN;
