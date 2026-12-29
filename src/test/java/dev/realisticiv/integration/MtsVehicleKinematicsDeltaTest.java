@@ -55,4 +55,28 @@ public class MtsVehicleKinematicsDeltaTest {
         }
         public double getMass() { return 1000; }
     }
+    @Test
+    public void overflowingDifferenceBecomesUnavailableInsteadOfInfinity() throws Exception {
+        MtsVehicleKinematicsReader.Snapshot before =
+                MtsVehicleKinematicsReader.read(vehicle(Double.MAX_VALUE, 0.0, 0.0, 0.0, 0.0));
+        MtsVehicleKinematicsReader.Snapshot after =
+                MtsVehicleKinematicsReader.read(vehicle(-Double.MAX_VALUE, 0.0, 0.0, 0.0, 0.0));
+
+        MtsVehicleKinematicsDelta delta = MtsVehicleKinematicsDelta.between(before, after);
+        assertTrue(Double.isNaN(delta.motionX));
+        assertEquals(0.0, delta.motionY, 0.0);
+    }
+
+    @Test
+    public void unavailableSourceSampleRemainsUnavailableInDelta() throws Exception {
+        MtsVehicleKinematicsReader.Snapshot before =
+                MtsVehicleKinematicsReader.read(vehicle(Double.NaN, 0.0, 0.0, 0.0, 0.0));
+        MtsVehicleKinematicsReader.Snapshot after =
+                MtsVehicleKinematicsReader.read(vehicle(1.0, 0.0, 0.0, 0.0, 0.0));
+
+        MtsVehicleKinematicsDelta delta = MtsVehicleKinematicsDelta.between(before, after);
+        assertTrue(Double.isNaN(delta.motionX));
+        assertEquals(1.0, delta.motionY, 0.0);
+    }
+
 }
