@@ -30,9 +30,20 @@ jobs:
             javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$cls" >> mts-api-report/public-signatures.txt 2>&1 || true
           done
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.EntityVehicleF_Physics > mts-api-report/vehicle-physics-bytecode.txt 2>&1 || true
-          # Inspect engine implementation and every JSON definition class to locate a real pack torque curve/source.
+          # Inspect engine implementation and JSON definition classes for real torque data.
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.PartEngine > mts-api-report/part-engine-bytecode.txt 2>&1 || true
-          grep -Ei 'json.*(engine|part)|engine.*json|JSONPart|JSONVehicle|JSONParser|PackParser' mts-api-report/class-list.txt | grep -E '\\.class          javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving > mts-api-report/moving-vehicle-bytecode.txt 2>&1 || true
+          grep -Ei 'JSONPart|JSONVehicle|JSONParser|PackParser|Engine' mts-api-report/class-list.txt | grep 'class$' > mts-api-report/engine-json-candidate-classes.txt || true
+          : > mts-api-report/engine-json-candidate-signatures.txt
+          : > mts-api-report/engine-json-candidate-bytecode.txt
+          while IFS= read -r class_file; do
+            class_name=$(printf '%s' "$class_file" | sed 's#/#.#g; s#\.class$##')
+            echo "===== $class_name =====" >> mts-api-report/engine-json-candidate-signatures.txt
+            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -s "$class_name" >> mts-api-report/engine-json-candidate-signatures.txt 2>&1 || true
+            echo "===== $class_name =====" >> mts-api-report/engine-json-candidate-bytecode.txt
+            javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c "$class_name" >> mts-api-report/engine-json-candidate-bytecode.txt 2>&1 || true
+          done < mts-api-report/engine-json-candidate-classes.txt
+          grep -n -i -E -B 8 -A 14 'torque|horsepower|power|rpm|redline|efficien|gearRatio|propellerGearboxRatio|engineForceValue' mts-api-report/part-engine-bytecode.txt mts-api-report/engine-json-candidate-bytecode.txt > mts-api-report/engine-torque-evidence.txt || true
+          javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleD_Moving > mts-api-report/moving-vehicle-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.AEntityVehicleC_Colliding > mts-api-report/colliding-vehicle-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.baseclasses.VehicleGroundDeviceCollection > mts-api-report/ground-device-bytecode.txt 2>&1 || true
           javap -classpath ImmersiveVehicles-1.12.2-24.0.0.jar -p -c minecrafttransportsimulator.entities.instances.PartGroundDevice > mts-api-report/part-ground-device-bytecode.txt 2>&1 || true
