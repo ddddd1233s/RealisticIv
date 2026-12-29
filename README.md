@@ -310,3 +310,8 @@ Each grounded-wheel corner field now maintains its own finite-sample count and i
 ### Post-step telemetry freshness
 
 MTS post-force and post-ground capture now clears the corresponding cached snapshot when the reader returns no sample, rather than retaining a previous update's data. Client-side or detached-entity callbacks also clear those boundary snapshots. A shared publish-or-clear helper is covered by tests for null invalidation, replacement by a current sample, and isolation between vehicles. This prevents a missing current read from being mistaken for current force or chassis state.
+
+
+### Numerically stable MTS force-vector magnitudes
+
+The force-output snapshot computes thrust and torque magnitudes with nested `Math.hypot` rather than squaring components and summing them. This avoids avoidable overflow for a representable large single-axis vector and underflow for very small components; a magnitude still becomes positive infinity when the true Euclidean norm exceeds the `double` range, and NaN inputs remain visible as NaN. Regression tests cover both numeric extremes and non-finite propagation.
