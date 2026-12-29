@@ -1,14 +1,14 @@
 # RealisticIV
 
-Experimental replacement physics layer for Immersive Vehicles (MTS) 24.0.0 on Minecraft Forge 1.12.2.
+Experimental replacement physics layer for Immersive Vehicles (MTS) 25.0.0 on Minecraft Forge 1.12.2.
 
-> Status: integration prototype. This is not yet a drop-in replacement for the original MTS JAR. Compatibility and in-game multiplayer behavior must be validated against the exact 24.0.0 runtime.
+> Status: integration prototype. This is not yet a drop-in replacement for the original MTS JAR. Compatibility and in-game multiplayer behavior must be validated against the exact 25.0.0 runtime.
 
 ## Target
 - Minecraft 1.12.2
 - Forge 14.23.5.2860
 - Java 8
-- Immersive Vehicles / MTS 24.0.0
+- Immersive Vehicles / MTS 25.0.0
 
 ## Build
 Use JDK 8 and Gradle 7.3.3 (the CI workflow installs this version):
@@ -558,3 +558,8 @@ been initialized by a completed solver step and the required telemetry exists.
 MTS animation-derived wheel speed is never promoted to physical wheel spin.
 Register calibrated angles with
 `MtsPhysicsHook.registerWheelSteeringAngles(entity, anglesRadians)`.
+
+
+## MTS 25.0.0 compatibility audit
+
+The active target is Immersive Vehicles 25.0.0 for Forge 1.12.2 (CurseForge file ID 10155435). The dedicated `.github/workflows/inspect-mts-25.yml` workflow downloads that exact release from CurseForge, validates that the JAR is readable and contains the expected vehicle-physics class, and archives signatures plus bytecode for the vehicle update, ground-device, terrain-contact, and suspension-related classes. The older 24.0.0 inspection workflow is retained only as a historical comparison; its bytecode findings are not treated as proof of 25.0.0 compatibility. The 25.0.0 audit must pass and its report must be reviewed before runtime compatibility is claimed.
