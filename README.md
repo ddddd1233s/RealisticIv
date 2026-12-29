@@ -350,3 +350,10 @@ The four-wheel solver's rotational result is now carried into the next physics t
 ## Per-vehicle wheel rotation persistence in the MTS adapter
 
 The MTS hook now owns a weakly keyed four-corner `WheelRotationState` per vehicle entity. Each fresh contact/telemetry adaptation restores the physical angular velocity and accumulated angle into the new solver inputs; it does not initialize them from `PartGroundDevice.angularVelocity`, which remains animation-derived diagnostic data. After a successful external solver transaction, `commitLatestSolvedWheelRotation` can publish the adapted input state back to that vehicle's persistent store. Captures validate all four corners before replacing any stored value, so malformed wheel data cannot partially corrupt a vehicle's rotation state. The state is isolated per entity and does not become a live physics override by itself: calibrated torque/contact inputs and an actual solver invocation are still required.
+
+
+## Validated chassis-to-solver state adapter
+
+`MtsChassisStateAdapter` now transfers the verified world-space position (provided by the caller), SI world velocity from `MtsChassisVelocityAdapter`, horizontal heading from the MTS +Z-forward basis, and a separately validated yaw rate into an existing `VehicleState`. It validates the complete sample before writing any dynamic field, so invalid heading, velocity, position, or angular rate leaves the target unchanged.
+
+The adapter intentionally preserves mass, engine torque, gear/final-drive ratios, brake capacity, steering controls, tire grip, and suspension parameters. Those values are not silently inferred from MTS-native accumulators or unverified units. This is a tested state-conversion boundary for the future live solver bridge; it does not yet invoke `PhysicsEngine.stepWithWheels` from MTS or apply replacement motion to the entity.
