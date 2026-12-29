@@ -76,9 +76,23 @@ public final class MtsPhysicsHook {
         else snapshots.put(key, snapshot);
     }
 
+    /**
+     * Starts a new MTS update sample. Post-force and post-ground snapshots from
+     * the previous update must not be combined with this update's measurements.
+     */
+    static <K> void clearPostStepTelemetry(Map<K, ?> forceOutput,
+                                           Map<K, ?> postForce,
+                                           Map<K, ?> postGround,
+                                           K vehicle) {
+        forceOutput.remove(vehicle);
+        postForce.remove(vehicle);
+        postGround.remove(vehicle);
+    }
+
     public static void beforeMtsForces(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
+        clearPostStepTelemetry(FORCE_OUTPUT, POST_FORCE_KINEMATICS, POST_GROUND, vehicle);
         if (vehicle.world == null || vehicle.world.isRemote) {
             invalidatePreForceTelemetry(vehicle);
             return;
