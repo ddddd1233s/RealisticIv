@@ -70,6 +70,12 @@ public final class MtsPhysicsHook {
 
     private MtsPhysicsHook() { }
 
+    /** Publishes only a current snapshot; null always clears the previous sample. */
+    static <K, V> void publishOrClear(Map<K, V> snapshots, K key, V snapshot) {
+        if (snapshot == null) snapshots.remove(key);
+        else snapshots.put(key, snapshot);
+    }
+
     public static void beforeMtsForces(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
@@ -226,13 +232,17 @@ public final class MtsPhysicsHook {
     public static void afterMtsForces(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
-        if (vehicle.world == null || vehicle.world.isRemote) return;
+        if (vehicle.world == null || vehicle.world.isRemote) {
+            FORCE_OUTPUT.remove(vehicle);
+            POST_FORCE_KINEMATICS.remove(vehicle);
+            return;
+        }
         try {
             MtsForceOutputReader.Snapshot output = MtsForceOutputReader.read(vehicle);
-            if (output != null) FORCE_OUTPUT.put(vehicle, output);
+            publishOrClear(FORCE_OUTPUT, vehicle, output);
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
-            if (kinematics != null) POST_FORCE_KINEMATICS.put(vehicle, kinematics);
+            publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
         } catch (ReflectiveOperationException | RuntimeException error) {
             FORCE_OUTPUT.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
@@ -256,11 +266,14 @@ public final class MtsPhysicsHook {
     public static void afterMtsGroundOperations(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
-        if (vehicle.world == null || vehicle.world.isRemote) return;
+        if (vehicle.world == null || vehicle.world.isRemote) {
+            POST_GROUND.remove(vehicle);
+            return;
+        }
         try {
             MtsVehicleKinematicsReader.Snapshot snapshot =
                     MtsVehicleKinematicsReader.read(vehicle);
-            if (snapshot != null) POST_GROUND.put(vehicle, snapshot);
+            publishOrClear(POST_GROUND, vehicle, snapshot);
         } catch (ReflectiveOperationException | RuntimeException error) {
             POST_GROUND.remove(vehicle);
             LOGGER.warn("MTS post-ground telemetry capture failed; stale post-ground telemetry was cleared.", error);
