@@ -71,4 +71,32 @@ public class MtsChassisVelocityAdapterTest {
         assertFalse(velocity.valid);
         assertTrue(Double.isNaN(velocity.longitudinalMetresPerSecond));
     }
+    @Test
+    public void normalizesFiniteBasisEvenWhenItsTrueLengthOverflows() throws Exception {
+        Vehicle vehicle = new Vehicle();
+        vehicle.headingVector = new Point(Double.MAX_VALUE, Double.MAX_VALUE, 0.0);
+        vehicle.sideVector = new Point(Double.MAX_VALUE, 0.0, Double.MAX_VALUE);
+        vehicle.motion = new Point(0.0, 0.0, 0.5);
+
+        MtsChassisVelocityAdapter.Velocity velocity =
+                MtsChassisVelocityAdapter.adapt(MtsVehicleKinematicsReader.read(vehicle));
+        assertTrue(velocity.valid);
+        assertEquals(0.0, velocity.longitudinalMetresPerSecond, 1.0E-12);
+        assertEquals(10.0 / Math.sqrt(2.0), velocity.lateralMetresPerSecond, 1.0E-12);
+    }
+
+    @Test
+    public void projectionAvoidsIntermediateOverflowWhenLargeComponentsCancel() throws Exception {
+        Vehicle vehicle = new Vehicle();
+        vehicle.headingVector = new Point(1.0, -1.0, 0.0);
+        vehicle.sideVector = new Point(1.0, -1.0, 0.0);
+        vehicle.motion = new Point(8.0E306, 8.0E306, 0.0);
+
+        MtsChassisVelocityAdapter.Velocity velocity =
+                MtsChassisVelocityAdapter.adapt(MtsVehicleKinematicsReader.read(vehicle));
+        assertTrue(velocity.valid);
+        assertEquals(0.0, velocity.longitudinalMetresPerSecond, 1.0E292);
+        assertEquals(0.0, velocity.lateralMetresPerSecond, 1.0E292);
+    }
+
 }
