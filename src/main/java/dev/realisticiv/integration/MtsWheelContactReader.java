@@ -127,15 +127,16 @@ public final class MtsWheelContactReader {
                 if (part == null || !grounded.contains(part)) continue;
                 Contact contact = readContact(part);
                 if (contact == null) continue;
-                x += contact.x;
-                y += contact.y;
-                z += contact.z;
-                omega += contact.angularVelocity;
-                width += contact.width;
-                height += contact.height;
-                motive += contact.motiveFriction;
-                lateral += contact.lateralFriction;
-                count++;
+                int nextCount = count + 1;
+                x = updateMean(x, contact.x, nextCount);
+                y = updateMean(y, contact.y, nextCount);
+                z = updateMean(z, contact.z, nextCount);
+                omega = updateMean(omega, contact.angularVelocity, nextCount);
+                width = updateMean(width, contact.width, nextCount);
+                height = updateMean(height, contact.height, nextCount);
+                motive = updateMean(motive, contact.motiveFriction, nextCount);
+                lateral = updateMean(lateral, contact.lateralFriction, nextCount);
+                count = nextCount;
             }
             double divisor = count == 0 ? 1.0 : count;
             result[corner] = new CornerContact(corner, count,
@@ -187,7 +188,11 @@ public final class MtsWheelContactReader {
                 double py = readNumber(pointType.getField("y"), point);
                 double pz = readNumber(pointType.getField("z"), point);
                 if (!finite(px) || !finite(py) || !finite(pz)) continue;
-                x += px; y += py; z += pz; count++;
+                int nextCount = count + 1;
+                x = updateMean(x, px, nextCount);
+                y = updateMean(y, py, nextCount);
+                z = updateMean(z, pz, nextCount);
+                count = nextCount;
             }
             if (count > 0) {
                 result[corner][0] = x / count;
@@ -196,6 +201,23 @@ public final class MtsWheelContactReader {
             }
         }
         return result;
+    }
+
+    /**
+     * Adds one finite sample to a running mean without forming an overflowing sum
+     * or subtracting opposite-sign extreme values.
+     */
+    static double updateMean(double mean, double sample, int sampleCount) {
+        if (sampleCount <= 0 || !finite(sample) || (sampleCount > 1 && !finite(mean))) {
+            throw new IllegalArgumentException("Finite samples and a positive count are required");
+        }
+        if (sampleCount == 1) return sample;
+        double previousWeight = (sampleCount - 1.0) / sampleCount;
+        double nextMean = mean * previousWeight + sample / sampleCount;
+        if (!finite(nextMean)) {
+            throw new IllegalArgumentException("Running mean is not representable");
+        }
+        return nextMean;
     }
 
     private static boolean finite(double value) {
