@@ -83,6 +83,17 @@ public final class PhysicsEngine {
         next.clampInputs();
         FourWheelSolver.AxleResult tireForces =
                 FourWheelSolver.solve(wheels, contacts, next.massKg, DT);
+        // Prepare persistent wheel state before committing either chassis or wheels.
+        double[] nextWheelPositions = new double[4];
+        for (int i = 0; i < 4; i++) {
+            double currentPosition = contacts[i].wheelAngularPositionRad;
+            if (!Double.isFinite(currentPosition)) {
+                throw new IllegalArgumentException("Non-finite wheel angular position");
+            }
+            nextWheelPositions[i] = checked(currentPosition
+                    + tireForces.wheels[i].wheelAngularDisplacementRad,
+                    "wheel angular position");
+        }
 
         double sin = checked(Math.sin(next.yaw), "yaw sine");
         double cos = checked(Math.cos(next.yaw), "yaw cosine");
@@ -120,6 +131,13 @@ public final class PhysicsEngine {
         // of the same pre-step kinematics validation boundary.
         if (!Double.isFinite(forwardSpeed)) throw new IllegalArgumentException("Invalid forward speed");
         commit(state, next);
+        // No operation below can fail: publish all four wheel states only after
+        // the complete chassis step has passed validation and committed.
+        for (int i = 0; i < 4; i++) {
+            contacts[i].wheelAngularVelocityRadps =
+                    tireForces.wheels[i].wheelAngularVelocityRadps;
+            contacts[i].wheelAngularPositionRad = nextWheelPositions[i];
+        }
     }
 
     private static void requireState(VehicleState state) {
