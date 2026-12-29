@@ -300,3 +300,8 @@ Grounded-device corner telemetry and static wheel-reference positions are averag
 ### MTS wheel tread-speed diagnostic overflow handling
 
 The animation-derived tread-speed diagnostic now checks the product of converted wheel radius and angular speed. If both source values are finite but their product is outside the representable double range, the diagnostic slot is marked invalid (NaN) rather than exposing infinity to mismatch telemetry or downstream diagnostics. The independent physical wheel-spin input remains zero and is not seeded from this MTS animation value. This is diagnostic fault containment, not a measured tire-slip or physical wheel-speed sensor.
+
+
+### Independent validity for averaged MTS wheel fields
+
+Each grounded-wheel corner field now maintains its own finite-sample count and incremental mean. A missing or non-finite optional value (for example, an unavailable friction accumulator) is excluded only from that field's mean; it no longer aborts the complete corner read or discards otherwise valid wheel position, diameter, or animation telemetry. A field with no finite samples remains unavailable (NaN). The overall grounded contact count remains the number of accepted contact devices, not the sample count of any individual optional field. Regression tests cover mixed finite/missing samples and fields with no valid samples.
