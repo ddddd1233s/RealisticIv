@@ -544,3 +544,17 @@ un calibrated (NaN at the resolver and zero/false in solver input). This feeds
 measured/calibrated road grip into the wheel solver without pretending MTS
 provides suspension travel or tire slip; those independent provenance gates
 remain mandatory for live replacement.
+
+
+## Four-corner tire-slip kinematics
+
+The hook derives longitudinal slip ratio and slip angle from solver-owned wheel
+angular speed, MTS chassis velocity, world angular velocity, and each measured
+solid-terrain ray-hit position. It includes the rigid-body `omega x r` contact
+velocity term, so yaw changes inner/outer wheel contact speeds. Wheel axes use
+explicit FL/FR/RL/RR steering-angle calibration; straight-ahead steering is
+never silently assumed. Slip remains unavailable until wheel-spin history has
+been initialized by a completed solver step and the required telemetry exists.
+MTS animation-derived wheel speed is never promoted to physical wheel spin.
+Register calibrated angles with
+`MtsPhysicsHook.registerWheelSteeringAngles(entity, anglesRadians)`.

@@ -7,6 +7,7 @@ package dev.realisticiv.physics;
 public final class WheelRotationState {
     private final double[] angularVelocityRadps = new double[4];
     private final double[] angularPositionRad = new double[4];
+    private boolean initialized;
 
     public synchronized void applyTo(FourWheelSolver.WheelInput[] inputs) {
         requireFour(inputs);
@@ -18,7 +19,7 @@ public final class WheelRotationState {
         for (int i = 0; i < 4; i++) {
             inputs[i].wheelAngularVelocityRadps = angularVelocityRadps[i];
             inputs[i].wheelAngularPositionRad = angularPositionRad[i];
-            inputs[i].hasIndependentWheelSpinState = true;
+            inputs[i].hasIndependentWheelSpinState = initialized;
         }
     }
 
@@ -41,6 +42,7 @@ public final class WheelRotationState {
         }
         System.arraycopy(nextVelocity, 0, angularVelocityRadps, 0, 4);
         System.arraycopy(nextPosition, 0, angularPositionRad, 0, 4);
+        initialized = true;
     }
 
     /**
@@ -65,6 +67,8 @@ public final class WheelRotationState {
         System.arraycopy(nextPosition, 0, angularPositionRad, 0, 4);
     }
 
+    public synchronized boolean isInitialized() { return initialized; }
+
     public synchronized double getAngularVelocityRadps(int corner) {
         checkCorner(corner);
         return angularVelocityRadps[corner];
@@ -80,6 +84,7 @@ public final class WheelRotationState {
             angularVelocityRadps[i] = 0.0;
             angularPositionRad[i] = 0.0;
         }
+        initialized = false;
     }
 
     private static void requireFour(FourWheelSolver.WheelInput[] inputs) {

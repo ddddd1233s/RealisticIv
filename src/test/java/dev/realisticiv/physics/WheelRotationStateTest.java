@@ -19,6 +19,7 @@ public class WheelRotationStateTest {
             solved[i].wheelAngularPositionRad = 10.0 + i;
         }
         state.captureFrom(solved);
+        assertTrue(state.isInitialized());
 
         FourWheelSolver.WheelInput[] nextTick = inputs();
         state.applyTo(nextTick);
@@ -86,6 +87,8 @@ public class WheelRotationStateTest {
         second.captureFrom(values);
 
         first.reset();
+        assertFalse(first.isInitialized());
+        assertTrue(second.isInitialized());
 
         assertEquals(0.0, first.getAngularVelocityRadps(1), 0.0);
         assertEquals(0.0, first.getAngularPositionRad(1), 0.0);

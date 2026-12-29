@@ -82,7 +82,7 @@ public class MtsWheelSolverInputAdapterTest {
             assertFalse(input.hasMeasuredSuspensionState);
             assertFalse(input.hasMeasuredSlipState);
             assertFalse(input.hasCalibratedSurfaceGrip);
-            assertTrue(input.hasIndependentWheelSpinState);
+            assertFalse(input.hasIndependentWheelSpinState);
         }
     }
 

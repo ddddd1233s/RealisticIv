@@ -34,6 +34,8 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, VehicleState> SOLVER_CHASSIS_STATE =
             Collections.synchronizedMap(new WeakHashMap<Entity, VehicleState>());
     /** Explicit calibrated profiles keyed weakly by live MTS vehicle entity. */
+    private static final Map<Entity, double[]> STEERING_ANGLES = Collections.synchronizedMap(new WeakHashMap<Entity, double[]>());
+    private static final Map<Entity, MtsTireSlipTelemetry.Snapshot> TIRE_SLIP_TELEMETRY = Collections.synchronizedMap(new WeakHashMap<Entity, MtsTireSlipTelemetry.Snapshot>());
     private static final Map<Entity, MtsSurfaceGripCalibration> SURFACE_GRIP_CALIBRATIONS =
             Collections.synchronizedMap(new WeakHashMap<Entity, MtsSurfaceGripCalibration>());
     private static final Map<Entity, FourWheelVehicleProfile> VEHICLE_PROFILES =
@@ -230,6 +232,7 @@ public final class MtsPhysicsHook {
                 WHEEL_SPEED_MISMATCH.put(vehicle,
                         MtsWheelSpeedMismatchTelemetry.calculate(
                                 SOLVER_WHEELS.get(vehicle), velocity));
+                applyLatestTireSlipTelemetry(vehicle, kinematics, velocity, angularVelocity);
             } else {
                 invalidatePreForceTelemetry(vehicle);
             }
@@ -271,6 +274,7 @@ public final class MtsPhysicsHook {
         CHASSIS_VELOCITY.remove(vehicle);
         SOLVER_CHASSIS_STATE.remove(vehicle);
         WHEEL_SPEED_MISMATCH.remove(vehicle);
+        TIRE_SLIP_TELEMETRY.remove(vehicle);
         BASIS_ANGULAR_ESTIMATORS.remove(vehicle);
         BASIS_ANGULAR_VELOCITY.remove(vehicle);
         GROUND_CONTACT_GEOMETRY.remove(vehicle);

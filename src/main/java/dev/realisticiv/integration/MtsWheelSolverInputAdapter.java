@@ -9,7 +9,7 @@ import dev.realisticiv.physics.WheelRotationState;
  * MTS PartGroundDevice.angularVelocity is a kinematic animation value derived
  * from chassis ground speed. It is retained only as a diagnostic tread-speed
  * estimate and is NEVER copied into the independent solver wheel-spin state.
- * Physical wheel angular velocity must come from WheelSpinState.
+ * Physical wheel angular velocity must come from initialized WheelRotationState.
  *
  * MTS does not expose suspension compression, tire slip, or a dimensionless
  * tire friction coefficient through the values read here. Those inputs remain
