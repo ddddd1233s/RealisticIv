@@ -10,6 +10,7 @@ import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.WheelRotationState;
 import dev.realisticiv.physics.FourWheelVehicleProfile;
+import dev.realisticiv.physics.FourWheelSuspensionKinematics;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -35,6 +36,9 @@ public final class MtsPhysicsHook {
     /** Explicit calibrated profiles keyed weakly by live MTS vehicle entity. */
     private static final Map<Entity, FourWheelVehicleProfile> VEHICLE_PROFILES =
             Collections.synchronizedMap(new WeakHashMap<Entity, FourWheelVehicleProfile>());
+    /** Independent per-vehicle suspension travel history, fed only by measured geometry. */
+    private static final Map<Entity, FourWheelSuspensionKinematics> SUSPENSION_KINEMATICS =
+            Collections.synchronizedMap(new WeakHashMap<Entity, FourWheelSuspensionKinematics>());
     /** Persistent physical wheel rotation survives per-tick telemetry re-adaptation. */
     private static final Map<Entity, WheelRotationState> WHEEL_ROTATION =
             Collections.synchronizedMap(new WeakHashMap<Entity, WheelRotationState>());
@@ -565,6 +569,32 @@ public final class MtsPhysicsHook {
 
     public static void clearVehiclePhysicsProfile(Entity vehicle) {
         if (vehicle != null) VEHICLE_PROFILES.remove(vehicle);
+    }
+
+    /**
+     * Converts four measured suspension lengths into FL/FR/RL/RR compression and
+     * damper velocity. Caller supplies geometry measured along each suspension axis.
+     */
+    public static FourWheelSuspensionKinematics.Result updateFourWheelSuspension(
+            Entity vehicle, long tick, double[] restLengthsM, double[] measuredLengthsM,
+            double[] maxCompressionM, double[] maxDroopM, double dtSeconds) {
+        if (vehicle == null || vehicle.world == null || vehicle.world.isRemote) return null;
+        synchronized (SUSPENSION_KINEMATICS) {
+            FourWheelSuspensionKinematics tracker = SUSPENSION_KINEMATICS.get(vehicle);
+            if (tracker == null) {
+                tracker = new FourWheelSuspensionKinematics();
+                SUSPENSION_KINEMATICS.put(vehicle, tracker);
+            }
+            return tracker.update(tick, restLengthsM, measuredLengthsM,
+                    maxCompressionM, maxDroopM, dtSeconds);
+        }
+    }
+
+    /** Breaks suspension velocity history after teleport, unload, or lost geometry. */
+    public static void invalidateFourWheelSuspension(Entity vehicle) {
+        if (vehicle == null) return;
+        FourWheelSuspensionKinematics tracker = SUSPENSION_KINEMATICS.get(vehicle);
+        if (tracker != null) tracker.invalidate();
     }
 
     /** Persistent physical wheel state for this vehicle, never sourced from MTS animation. */

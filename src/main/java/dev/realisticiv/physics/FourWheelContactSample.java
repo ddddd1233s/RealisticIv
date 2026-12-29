@@ -70,6 +70,20 @@ public final class FourWheelContactSample {
         }
     }
 
+    /** Returns a new sample with suspension channels supplied by the geometry tracker. */
+    public FourWheelContactSample withSuspension(FourWheelSuspensionKinematics.Result suspension) {
+        if (suspension == null) throw new IllegalArgumentException("Suspension result is required");
+        WheelContact[] updated = new WheelContact[WHEEL_COUNT];
+        for (int i = 0; i < WHEEL_COUNT; i++) {
+            WheelContact c = corners[i];
+            updated[i] = new WheelContact(suspension.getCompressionM(i),
+                    suspension.getCompressionVelocityMps(i), c.slipRatio, c.slipAngleRad,
+                    c.surfaceGrip, c.wheelAngularVelocityRadps,
+                    c.wheelAngularPositionRad, c.inContact);
+        }
+        return new FourWheelContactSample(updated);
+    }
+
     /** Converts only after validating each compression against its calibrated travel. */
     public FourWheelSolver.WheelInput[] toSolverInputs(FourWheelSolver.WheelConfig[] configs) {
         if (configs == null || configs.length != WHEEL_COUNT)

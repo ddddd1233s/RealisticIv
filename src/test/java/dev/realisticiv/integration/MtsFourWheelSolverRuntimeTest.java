@@ -3,6 +3,7 @@ package dev.realisticiv.integration;
 import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.FourWheelContactSample;
+import dev.realisticiv.physics.FourWheelSuspensionKinematics;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
 import org.junit.Test;
@@ -130,6 +131,24 @@ public class MtsFourWheelSolverRuntimeTest {
         FourWheelContactSample sample = new FourWheelContactSample(corners);
         corners[0] = null;
         assertNotNull(sample.toSolverInputs(configs())[0]);
+    }
+
+    @Test
+    public void suspensionGeometryResultCanBeAppliedToContactSample() {
+        FourWheelSuspensionKinematics tracker = new FourWheelSuspensionKinematics();
+        FourWheelSuspensionKinematics.Result measured = tracker.update(1,
+                new double[] {0.5, 0.5, 0.5, 0.5},
+                new double[] {0.45, 0.46, 0.47, 0.48},
+                new double[] {0.2, 0.2, 0.2, 0.2},
+                new double[] {0.1, 0.1, 0.1, 0.1}, 0.05);
+        FourWheelContactSample.WheelContact[] contacts = new FourWheelContactSample.WheelContact[4];
+        for (int i = 0; i < 4; i++) contacts[i] = new FourWheelContactSample.WheelContact(
+                0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, true);
+        FourWheelContactSample combined = new FourWheelContactSample(contacts).withSuspension(measured);
+        FourWheelSolver.WheelInput[] inputs = combined.toSolverInputs(configs());
+        assertEquals(0.05, inputs[0].compressionM, 1.0e-9);
+        assertEquals(0.04, inputs[1].compressionM, 1.0e-9);
+        assertEquals(0.0, inputs[0].compressionVelocityMps, 0.0);
     }
 
     @Test
