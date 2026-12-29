@@ -368,6 +368,14 @@ public final class MtsPhysicsHook {
         }
     }
 
+    /** Opts into planar MTS replacement; yaw mapping must be calibrated for the target build. */
+    public static void enableFourWheelGroundReplacement(double mtsYawUnitsPerRadian, double mtsYawOffset) {
+        MtsGroundOperationDispatcher.register(new MtsFourWheelGroundOperationOverride(mtsYawUnitsPerRadian, mtsYawOffset));
+    }
+
+    /** Immediately restores stock MTS braking, skid and steering operations. */
+    public static void disableFourWheelGroundReplacement() { MtsGroundOperationDispatcher.register(null); }
+
     /**
      * Called by the transformer before the stock ground-operation method.
      * Returns true to execute stock MTS behavior; false only when a registered

@@ -28,18 +28,21 @@ public final class MtsFourWheelSolverRuntime {
         public final VerticalChassisDynamics.State vertical;
         public final ChassisAttitudeModel.State attitude;
         public final ChassisAccelerationEstimator.State acceleration;
+        public final boolean groundReplacementReady;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
                        FourWheelSolver.WheelInput[] inputs,
                        VerticalChassisDynamics.State vertical,
                        ChassisAttitudeModel.State attitude,
-                       ChassisAccelerationEstimator.State acceleration) {
+                       ChassisAccelerationEstimator.State acceleration,
+                       boolean groundReplacementReady) {
             this.tick = tick;
             this.predictedState = copyState(state);
             this.axle = copyAxle(axle);
             this.vertical = vertical;
             this.attitude = attitude;
             this.acceleration = acceleration;
+            this.groundReplacementReady = groundReplacementReady;
             this.wheelAngularVelocityRadps = new double[4];
             this.wheelAngularPositionRad = new double[4];
             for (int i = 0; i < 4; i++) {
@@ -55,7 +58,8 @@ public final class MtsFourWheelSolverRuntime {
                 inputs[i].wheelAngularVelocityRadps = wheelAngularVelocityRadps[i];
                 inputs[i].wheelAngularPositionRad = wheelAngularPositionRad[i];
             }
-            return new Result(tick, predictedState, axle, inputs, vertical, attitude, acceleration);
+            return new Result(tick, predictedState, axle, inputs, vertical, attitude,
+                    acceleration, groundReplacementReady);
         }
     }
 
@@ -67,11 +71,13 @@ public final class MtsFourWheelSolverRuntime {
         final ChassisAttitudeModel.Config attitudeConfig;
         final boolean loadTransferCalibrated;
         final double cgX, cgY, cgHeight;
+        final boolean groundReplacementReady;
 
         Sample(long tick, VehicleState state, FourWheelSolver.WheelConfig[] configs,
                FourWheelSolver.WheelInput[] inputs,
                ChassisAttitudeModel.Config attitudeConfig,
-               boolean loadTransferCalibrated, double cgX, double cgY, double cgHeight) {
+               boolean loadTransferCalibrated, double cgX, double cgY, double cgHeight,
+               boolean groundReplacementReady) {
             this.tick = tick;
             this.state = state;
             this.configs = configs;
@@ -79,6 +85,7 @@ public final class MtsFourWheelSolverRuntime {
             this.attitudeConfig = attitudeConfig.copy();
             this.loadTransferCalibrated = loadTransferCalibrated;
             this.cgX = cgX; this.cgY = cgY; this.cgHeight = cgHeight;
+            this.groundReplacementReady = groundReplacementReady;
         }
     }
 
@@ -143,7 +150,8 @@ public final class MtsFourWheelSolverRuntime {
                     profile != null && profile.hasLoadTransferCalibration(),
                     profile == null ? 0.0 : profile.getCgXMetres(),
                     profile == null ? 0.0 : profile.getCgYMetres(),
-                    profile == null ? 0.0 : profile.getCgHeightMetres());
+                    profile == null ? 0.0 : profile.getCgHeightMetres(),
+                    isGroundReplacementReady(stateCopy, configCopies, inputCopies, profile));
             entry.result = null;
         }
     }
@@ -192,7 +200,8 @@ public final class MtsFourWheelSolverRuntime {
                 ChassisAttitudeModel.State attitudeState = nextAttitude.step(axle,
                         sample.attitudeConfig, PhysicsEngine.fixedStepSeconds());
                 Result result = new Result(tick, workingState, axle, workingInputs,
-                        verticalState, attitudeState, accelerationState);
+                        verticalState, attitudeState, accelerationState,
+                        sample.groundReplacementReady);
                 entry.vertical = nextVertical;
                 entry.attitude = nextAttitude;
                 if (sample.loadTransferCalibrated) entry.acceleration = nextAcceleration;
@@ -221,6 +230,18 @@ public final class MtsFourWheelSolverRuntime {
             if (vehicle != null) VEHICLES.remove(vehicle);
         }
     }
+
+    private static boolean isGroundReplacementReady(VehicleState state, FourWheelSolver.WheelConfig[] configs, FourWheelSolver.WheelInput[] inputs, FourWheelVehicleProfile profile) {
+        if (profile == null || state == null || configs == null || inputs == null || configs.length != 4 || inputs.length != 4 || !finitePositive(state.massKg) || !finitePositive(state.yawInertia) || !Double.isFinite(state.throttle) || !Double.isFinite(state.brake) || !Double.isFinite(state.steering)) return false;
+        int contacts = 0;
+        for (int i = 0; i < 4; i++) {
+            FourWheelSolver.WheelConfig c = configs[i]; FourWheelSolver.WheelInput in = inputs[i];
+            if (c == null || in == null || !finitePositive(c.wheelRadiusM) || !finitePositive(c.wheelInertiaKgM2) || !finitePositive(c.longitudinalStiffnessN) || !finitePositive(c.corneringStiffnessN) || !finitePositive(in.surfaceGrip) || !Double.isFinite(in.slipRatio) || !Double.isFinite(in.slipAngleRad) || !Double.isFinite(in.compressionM) || !Double.isFinite(in.compressionVelocityMps) || !Double.isFinite(in.wheelAngularVelocityRadps) || !Double.isFinite(in.wheelAngularPositionRad)) return false;
+            if (in.inContact) contacts++;
+        }
+        return contacts >= 2;
+    }
+    private static boolean finitePositive(double value) { return Double.isFinite(value) && value > 0.0; }
 
     private static VehicleState copyState(VehicleState source) {
         VehicleState copy = new VehicleState();

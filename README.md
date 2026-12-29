@@ -498,3 +498,21 @@ The shadow four-wheel runtime now keeps independent weak-keyed vertical and roll
 ## Per-vehicle CG and dynamic wheel-load transfer
 
 A vehicle profile can now opt into load-transfer calibration by supplying measured CG coordinates (forward/left from the chassis origin) and CG height in metres. The runtime estimates longitudinal and lateral chassis acceleration from consecutive SI velocity samples, projects that acceleration into the current body frame, and passes the resulting transfer input into the same four-wheel solve that advances the chassis. The exact axle result is reused for heave and attitude, eliminating the previous duplicate solve. Acceleration history is per-vehicle, copied before each transaction, and committed only after the complete physics step succeeds. Legacy profiles remain compatible and do not silently enable CG transfer; they retain the prior equal-static-load path. The CG must lie inside the calibrated wheel footprint. This remains shadow output and requires real per-vehicle mass/CG measurements before activation.
+
+
+## Guarded planar writeback bridge
+
+An opt-in MTS ground-operation replacement is available through
+`MtsPhysicsHook.enableFourWheelGroundReplacement(yawUnitsPerRadian, yawOffset)`.
+It writes solver world X/Z velocity back to MTS motion in blocks per update
+(20 TPS conversion), and maps solver yaw through an explicitly calibrated MTS
+rotation-angle scale and offset. MTS `moveVehicle()` collision/world movement
+is left intact.
+
+Stock braking/skid/steering is suppressed only when a same-tick solver result
+exists, a per-vehicle SI profile is registered, all four wheel samples contain
+finite measured slip/suspension/rotation values and positive calibrated tire
+grip/stiffness, and at least two wheels are in contact. The stock MTS wheel
+reader intentionally supplies zero grip, so it cannot pass this gate. Missing,
+stale, invalid or failed writeback keeps stock operations enabled. Replacement
+is disabled by default; yaw units/offset require calibration before enabling.
