@@ -90,9 +90,14 @@ public final class PhysicsEngine {
             if (!Double.isFinite(currentPosition)) {
                 throw new IllegalArgumentException("Non-finite wheel angular position");
             }
-            nextWheelPositions[i] = checked(currentPosition
-                    + tireForces.wheels[i].wheelAngularDisplacementRad,
+            double wheelDisplacement = tireForces.wheels[i].wheelAngularDisplacementRad;
+            nextWheelPositions[i] = checked(currentPosition + wheelDisplacement,
                     "wheel angular position");
+            // Do not silently discard a non-zero physical rotation when the
+            // accumulated angle is so large that double precision cannot represent it.
+            if (wheelDisplacement != 0.0 && nextWheelPositions[i] == currentPosition) {
+                throw new IllegalArgumentException("Wheel angular displacement is below representable precision");
+            }
         }
 
         double sin = checked(Math.sin(next.yaw), "yaw sine");

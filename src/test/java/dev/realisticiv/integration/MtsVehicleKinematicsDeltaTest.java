@@ -72,7 +72,7 @@ public class MtsVehicleKinematicsDeltaTest {
         MtsVehicleKinematicsReader.Snapshot before =
                 MtsVehicleKinematicsReader.read(vehicle(Double.NaN, 0.0, 0.0, 0.0, 0.0));
         MtsVehicleKinematicsReader.Snapshot after =
-                MtsVehicleKinematicsReader.read(vehicle(1.0, 0.0, 0.0, 0.0, 0.0));
+                MtsVehicleKinematicsReader.read(vehicle(1.0, 1.0, 0.0, 0.0, 0.0));
 
         MtsVehicleKinematicsDelta delta = MtsVehicleKinematicsDelta.between(before, after);
         assertTrue(Double.isNaN(delta.motionX));
