@@ -1,9 +1,14 @@
 package dev.realisticiv.integration;
 
+import dev.realisticiv.physics.WheelRotationState;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MtsWheelSolverInputAdapterTest {
+    private static final class MtsWheelRotationStateFixture {
+        final WheelRotationState state = new WheelRotationState();
+    }
+
     @Test
     public void emptyMtsCornersBecomeFourNonContactSolverInputs() {
         MtsWheelSolverInputAdapter.AdaptedWheels adapted =
@@ -40,6 +45,28 @@ public class MtsWheelSolverInputAdapterTest {
         assertEquals(0.0, adapted.inputs[0].compressionM, 0.0);
         assertEquals(0.0, adapted.inputs[0].compressionVelocityMps, 0.0);
         assertFalse(adapted.inputs[1].inContact);
+    }
+
+    @Test
+    public void physicalWheelRotationSurvivesFreshMtsTelemetryAdaptation() {
+        MtsWheelContactReader.CornerContact[] corners = MtsWheelContactReader.emptyCorners();
+        MtsWheelRotationStateFixture fixture = new MtsWheelRotationStateFixture();
+        MtsWheelSolverInputAdapter.AdaptedWheels first =
+                MtsWheelSolverInputAdapter.adapt(corners, fixture.state);
+        first.inputs[0].wheelAngularVelocityRadps = 18.0;
+        first.inputs[0].wheelAngularPositionRad = 42.0;
+        first.inputs[3].wheelAngularVelocityRadps = -6.0;
+        first.inputs[3].wheelAngularPositionRad = -12.0;
+        first.commitRotationState();
+
+        MtsWheelSolverInputAdapter.AdaptedWheels next =
+                MtsWheelSolverInputAdapter.adapt(corners, fixture.state);
+
+        assertEquals(18.0, next.inputs[0].wheelAngularVelocityRadps, 0.0);
+        assertEquals(42.0, next.inputs[0].wheelAngularPositionRad, 0.0);
+        assertEquals(-6.0, next.inputs[3].wheelAngularVelocityRadps, 0.0);
+        assertEquals(-12.0, next.inputs[3].wheelAngularPositionRad, 0.0);
+        assertTrue(Double.isNaN(next.wheelCircumferentialSpeedMps[0]));
     }
 
     @Test(expected = IllegalArgumentException.class)
