@@ -57,8 +57,10 @@ public final class MtsWheelSolverInputAdapter {
 
             // Deliberately neutral: never seed physical wheel spin from MTS animation.
             input.wheelAngularVelocityRadps = 0.0;
-            circumferentialSpeeds[i] = hasContact && finite(animationOmega)
+            double treadSpeed = hasContact && finite(animationOmega)
                     ? radius * animationOmega : Double.NaN;
+            // Keep an unrepresentable diagnostic speed invalid; never publish Infinity.
+            circumferentialSpeeds[i] = finite(treadSpeed) ? treadSpeed : Double.NaN;
 
             // Do not infer mu from MTS motive/lateral friction accumulators.
             input.surfaceGrip = 0.0;
