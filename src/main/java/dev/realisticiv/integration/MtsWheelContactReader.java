@@ -120,34 +120,32 @@ public final class MtsWheelContactReader {
             Object devicesObject = getDevices.invoke(box);
             if (!(devicesObject instanceof Iterable<?>)) continue;
 
-            double x = 0, y = 0, z = 0, omega = 0;
-            double width = 0, height = 0, motive = 0, lateral = 0;
+            MeanAccumulator x = new MeanAccumulator();
+            MeanAccumulator y = new MeanAccumulator();
+            MeanAccumulator z = new MeanAccumulator();
+            MeanAccumulator omega = new MeanAccumulator();
+            MeanAccumulator width = new MeanAccumulator();
+            MeanAccumulator height = new MeanAccumulator();
+            MeanAccumulator motive = new MeanAccumulator();
+            MeanAccumulator lateral = new MeanAccumulator();
             int count = 0;
             for (Object part : (Iterable<?>) devicesObject) {
                 if (part == null || !grounded.contains(part)) continue;
                 Contact contact = readContact(part);
                 if (contact == null) continue;
-                int nextCount = count + 1;
-                x = updateMean(x, contact.x, nextCount);
-                y = updateMean(y, contact.y, nextCount);
-                z = updateMean(z, contact.z, nextCount);
-                omega = updateMean(omega, contact.angularVelocity, nextCount);
-                width = updateMean(width, contact.width, nextCount);
-                height = updateMean(height, contact.height, nextCount);
-                motive = updateMean(motive, contact.motiveFriction, nextCount);
-                lateral = updateMean(lateral, contact.lateralFriction, nextCount);
-                count = nextCount;
+                x.add(contact.x);
+                y.add(contact.y);
+                z.add(contact.z);
+                omega.add(contact.angularVelocity);
+                width.add(contact.width);
+                height.add(contact.height);
+                motive.add(contact.motiveFriction);
+                lateral.add(contact.lateralFriction);
+                count++;
             }
-            double divisor = count == 0 ? 1.0 : count;
             result[corner] = new CornerContact(corner, count,
-                    count == 0 ? Double.NaN : x / divisor,
-                    count == 0 ? Double.NaN : y / divisor,
-                    count == 0 ? Double.NaN : z / divisor,
-                    count == 0 ? Double.NaN : omega / divisor,
-                    count == 0 ? Double.NaN : width / divisor,
-                    count == 0 ? Double.NaN : height / divisor,
-                    count == 0 ? Double.NaN : motive / divisor,
-                    count == 0 ? Double.NaN : lateral / divisor);
+                    x.value(), y.value(), z.value(), omega.value(),
+                    width.value(), height.value(), motive.value(), lateral.value());
         }
         return result;
     }
@@ -201,6 +199,22 @@ public final class MtsWheelContactReader {
             }
         }
         return result;
+    }
+
+    /** Running mean that independently ignores unavailable/non-finite fields. */
+    static final class MeanAccumulator {
+        private double mean;
+        private int count;
+
+        void add(double sample) {
+            if (!finite(sample)) return;
+            count++;
+            mean = updateMean(mean, sample, count);
+        }
+
+        double value() {
+            return count == 0 ? Double.NaN : mean;
+        }
     }
 
     /**
