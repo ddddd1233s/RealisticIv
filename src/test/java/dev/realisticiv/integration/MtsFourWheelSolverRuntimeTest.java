@@ -1,6 +1,7 @@
 package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.ChassisAttitudeModel;
 import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.FourWheelContactSample;
 import dev.realisticiv.physics.FourWheelSuspensionKinematics;
