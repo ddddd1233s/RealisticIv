@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.ChassisAccelerationEstimator;
 import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.PhysicsEngine;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
