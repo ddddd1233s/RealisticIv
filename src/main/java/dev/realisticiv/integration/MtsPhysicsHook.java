@@ -7,6 +7,7 @@ import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
+import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
@@ -255,6 +256,7 @@ public final class MtsPhysicsHook {
         ENGINE_TELEMETRY.remove(vehicle);
         DRIVETRAIN_LAYOUT.remove(vehicle);
         MtsPowertrainRuntime.clearSample(vehicle);
+        MtsFourWheelSolverRuntime.clear(vehicle);
         invalidateTerrainTelemetry(vehicle);
     }
 
@@ -289,6 +291,7 @@ public final class MtsPhysicsHook {
             FORCE_OUTPUT.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
+            MtsFourWheelSolverRuntime.clear(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
             if (solverWheels != null) {
                 MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
@@ -308,6 +311,10 @@ public final class MtsPhysicsHook {
             publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
             // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
             MtsPowertrainRuntime.update(vehicle);
+            // Shadow-run only when an external adapter has supplied a complete,
+            // calibrated SI wheel sample for this exact server world tick.
+            MtsFourWheelSolverRuntime.step(vehicle, vehicle.world.getTotalWorldTime(),
+                    MtsPowertrainRuntime.getLatest(vehicle));
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
             if (solverWheels != null) {
                 MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
@@ -320,6 +327,7 @@ public final class MtsPhysicsHook {
             ENGINE_TELEMETRY.remove(vehicle);
             DRIVETRAIN_LAYOUT.remove(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
+            MtsFourWheelSolverRuntime.clear(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
             if (solverWheels != null) {
                 MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
@@ -405,6 +413,29 @@ public final class MtsPhysicsHook {
     /** Latest SI wheel torque in FL, FR, RL, RR order; null means unavailable. */
     public static PowertrainTorqueDistributor.Result getLatestPowertrainResult(Entity vehicle) {
         return MtsPowertrainRuntime.getLatest(vehicle);
+    }
+
+    /**
+     * Supplies a complete, calibrated SI sample for one exact server world tick.
+     * This is opt-in; incomplete MTS telemetry is never promoted to solver input.
+     */
+    public static boolean submitFourWheelSolverSample(Entity vehicle, long tick,
+            VehicleState state, FourWheelSolver.WheelConfig[] configs,
+            FourWheelSolver.WheelInput[] inputs) {
+        if (vehicle == null || vehicle.world == null || vehicle.world.isRemote) return false;
+        try {
+            MtsFourWheelSolverRuntime.submitSample(vehicle, tick, state, configs, inputs);
+            return true;
+        } catch (RuntimeException invalidSample) {
+            MtsFourWheelSolverRuntime.clear(vehicle);
+            LOGGER.warn("Rejected incomplete four-wheel SI solver sample.", invalidSample);
+            return false;
+        }
+    }
+
+    /** Latest shadow solver result; never written back to the live MTS entity. */
+    public static MtsFourWheelSolverRuntime.Result getLatestFourWheelSolverResult(Entity vehicle) {
+        return MtsFourWheelSolverRuntime.getLatest(vehicle);
     }
 
     /** Latest powered-vehicle engine/gearbox telemetry; all values remain MTS-native. */

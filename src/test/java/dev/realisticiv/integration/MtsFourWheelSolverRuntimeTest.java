@@ -1,0 +1,115 @@
+package dev.realisticiv.integration;
+
+import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.PowertrainTorqueDistributor;
+import dev.realisticiv.physics.VehicleState;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class MtsFourWheelSolverRuntimeTest {
+    private Object vehicle() { return new Object(); }
+
+    private FourWheelSolver.WheelConfig[] configs() {
+        FourWheelSolver.WheelConfig[] result = new FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < 4; i++) {
+            result[i] = new FourWheelSolver.WheelConfig();
+            result[i].xM = i < 2 ? 1.2 : -1.2;
+            result[i].yM = (i % 2 == 0) ? 0.75 : -0.75;
+        }
+        return result;
+    }
+
+    private FourWheelSolver.WheelInput[] inputs() {
+        FourWheelSolver.WheelInput[] result = new FourWheelSolver.WheelInput[4];
+        for (int i = 0; i < 4; i++) {
+            result[i] = new FourWheelSolver.WheelInput();
+            result[i].inContact = true;
+            result[i].surfaceGrip = 1.0;
+            result[i].slipRatio = 0.08;
+            result[i].slipAngleRad = 0.02;
+        }
+        return result;
+    }
+
+    @Test
+    public void completeCurrentTickSampleExecutesSolverAndReturnsDetachedResult() {
+        Object vehicle = vehicle();
+        VehicleState state = new VehicleState();
+        state.massKg = 1200;
+        FourWheelSolver.WheelConfig[] configs = configs();
+        FourWheelSolver.WheelInput[] inputs = inputs();
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 42, state, configs, inputs);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 42, null));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertNotNull(result);
+        assertEquals(42, result.tick);
+        assertTrue(result.axle.totalNormalLoadN > 0.0);
+        result.predictedState.vx = 99999;
+        result.axle.wheels[0].normalLoadN = -1;
+        MtsFourWheelSolverRuntime.Result detached = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertNotEquals(99999, detached.predictedState.vx, 0.0);
+        assertTrue(detached.axle.wheels[0].normalLoadN >= 0.0);
+    }
+
+    @Test
+    public void sampleForAnotherTickIsRejectedAndStaleResultCleared() {
+        Object vehicle = vehicle();
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 7, new VehicleState(), configs(), inputs());
+        assertFalse(MtsFourWheelSolverRuntime.step(vehicle, 8, null));
+        assertNull(MtsFourWheelSolverRuntime.getLatest(vehicle));
+    }
+
+    @Test
+    public void consumedTickCannotBeIntegratedTwice() {
+        Object vehicle = vehicle();
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 10, new VehicleState(), configs(), inputs());
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 10, null));
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 10, null));
+        assertEquals(10, MtsFourWheelSolverRuntime.getLatest(vehicle).tick);
+    }
+
+    @Test
+    public void failedSolverTransactionPublishesNoPartialResult() {
+        Object vehicle = vehicle();
+        FourWheelSolver.WheelConfig[] configs = configs();
+        configs[0].springRateNpm = Double.MAX_VALUE;
+        FourWheelSolver.WheelInput[] inputs = inputs();
+        inputs[0].compressionM = 2.0;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 11, new VehicleState(), configs, inputs);
+        assertFalse(MtsFourWheelSolverRuntime.step(vehicle, 11, null));
+        assertNull(MtsFourWheelSolverRuntime.getLatest(vehicle));
+    }
+
+    @Test
+    public void powertrainResultOverridesSampleTorqueForThisTick() {
+        Object vehicle = vehicle();
+        PowertrainTorqueDistributor.TorqueCurve curve =
+                new PowertrainTorqueDistributor.TorqueCurve(
+                        new PowertrainTorqueDistributor.TorquePoint[] {
+                            new PowertrainTorqueDistributor.TorquePoint(1000, 100),
+                            new PowertrainTorqueDistributor.TorquePoint(3000, 200)
+                        });
+        PowertrainTorqueDistributor.EngineInput engine =
+                new PowertrainTorqueDistributor.EngineInput(curve, 2000, 1.0,
+                        3.0, 4.0, 0.9, 1, true,
+                        new boolean[] {true, true, false, false});
+        PowertrainTorqueDistributor.Result torque =
+                PowertrainTorqueDistributor.calculate(new PowertrainTorqueDistributor.EngineInput[] {engine});
+        FourWheelSolver.WheelConfig[] configs = configs();
+        for (FourWheelSolver.WheelConfig config : configs) config.driveTorqueNm = -5;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 12, new VehicleState(), configs, inputs());
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 12, torque));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertTrue(result.wheelAngularVelocityRadps[0] > 0.0);
+        assertEquals(0.0, result.wheelAngularVelocityRadps[2], 1.0e-9);
+    }
+
+    @Test
+    public void clearRemovesPendingSampleAndPublishedResult() {
+        Object vehicle = vehicle();
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 13, new VehicleState(), configs(), inputs());
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 13, null));
+        MtsFourWheelSolverRuntime.clear(vehicle);
+        assertNull(MtsFourWheelSolverRuntime.getLatest(vehicle));
+    }
+}

@@ -417,3 +417,10 @@ After the server-side MTS force boundary refreshes engine telemetry and driven-w
 If the current engine sample is missing, invalid, unavailable on a client/detached entity, or fails during capture, all four staged drive-torque values are reset to zero. A previous tick's torque cannot remain latched. The operation validates the complete four-wheel target before writing any corner, and it never interprets MTS's unverified native force accumulator as SI torque.
 
 **Boundary:** this completes the powertrain-to-wheel-config handoff, not the live physics replacement. `PhysicsEngine.stepWithWheels()` is still not invoked by the MTS hook, and the current MTS adapter still lacks calibrated tire grip, measured suspension travel, tire slip, brake torque, and validated force/network writeback. Stock MTS movement remains active.
+
+
+## Tick-bound four-wheel solver execution bridge (shadow mode)
+
+A new per-vehicle runtime can execute `PhysicsEngine.stepWithWheels()` from the transformed MTS server update boundary. An integration adapter must explicitly submit a complete SI `VehicleState`, four `WheelConfig` objects and four `WheelInput` contact samples for the exact `World#getTotalWorldTime()` tick using `MtsPhysicsHook.submitFourWheelSolverSample(...)`. The hook consumes that sample after MTS force/engine telemetry is refreshed and passes the current validated powertrain result into the wheel configs. Samples from a different tick are discarded; each tick is integrated at most once; failed transactions publish no result. Per-vehicle inputs and outputs are detached copies and held in weak-keyed storage.
+
+The runtime exposes the predicted chassis state, per-corner tire/suspension forces, and physical wheel angular velocities/positions through `getLatestFourWheelSolverResult()`. It is deliberately **shadow-only**: it does not mutate the Entity, suppress stock MTS operations, or write velocity/position/network state. This is the safe boundary until calibrated per-pack suspension, tire grip/slip, brakes, vertical motion and a validated MTS writeback transaction exist. The existing stock vehicle behavior is unchanged by default.
