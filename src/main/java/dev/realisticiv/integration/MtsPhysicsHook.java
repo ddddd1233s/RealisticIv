@@ -572,6 +572,45 @@ public final class MtsPhysicsHook {
      * suspension and tire-grip semantics are calibrated; callers must not
      * interpret this snapshot as a force-ready replacement configuration.
      */
+    private static void applyLatestTireSlipTelemetry(Entity vehicle,
+            MtsVehicleKinematicsReader.Snapshot kinematics,
+            MtsChassisVelocityAdapter.Velocity velocity,
+            MtsBasisAngularVelocityEstimator.Result angularVelocity) {
+        MtsWheelSolverInputAdapter.AdaptedWheels wheels = SOLVER_WHEELS.get(vehicle);
+        MtsTerrainContactAdapter.Snapshot terrain = TERRAIN_CONTACTS.get(vehicle);
+        MtsWheelContactReader.CornerContact[] corners = LATEST.get(vehicle);
+        double[] steering = STEERING_ANGLES.get(vehicle);
+        WheelRotationState rotation = WHEEL_ROTATION.get(vehicle);
+        MtsVehicleGeometryAdapter.Snapshot geometry = VEHICLE_GEOMETRY.get(vehicle);
+        if (wheels == null || terrain == null || corners == null || steering == null
+                || rotation == null || !rotation.isInitialized() || geometry == null
+                || velocity == null || !velocity.valid || angularVelocity == null || !angularVelocity.valid) {
+            TIRE_SLIP_TELEMETRY.remove(vehicle);
+            return;
+        }
+        double[] speeds = new double[4];
+        double[] radii = new double[4];
+        for (int i = 0; i < 4; i++) {
+            speeds[i] = rotation.getAngularVelocityRadps(i);
+            radii[i] = corners[i] == null ? Double.NaN : corners[i].getWheelRadiusMeters();
+        }
+        try {
+            MtsTireSlipTelemetry.Snapshot snapshot = MtsTireSlipTelemetry.calculate(
+                    geometry.originX, geometry.originY, geometry.originZ,
+                    kinematics.headingX, kinematics.headingY, kinematics.headingZ,
+                    kinematics.sideX, kinematics.sideY, kinematics.sideZ,
+                    velocity.worldXMetresPerSecond, velocity.worldYMetresPerSecond,
+                    velocity.worldZMetresPerSecond,
+                    angularVelocity.worldXRadPerSecond, angularVelocity.worldYRadPerSecond,
+                    angularVelocity.worldZRadPerSecond,
+                    terrain, steering, speeds, radii);
+            snapshot.applyTo(wheels.inputs);
+            TIRE_SLIP_TELEMETRY.put(vehicle, snapshot);
+        } catch (IllegalArgumentException invalid) {
+            TIRE_SLIP_TELEMETRY.remove(vehicle);
+        }
+    }
+
     private static WheelRotationState getOrCreateWheelRotationState(Entity vehicle) {
         synchronized (WHEEL_ROTATION) {
             WheelRotationState state = WHEEL_ROTATION.get(vehicle);
