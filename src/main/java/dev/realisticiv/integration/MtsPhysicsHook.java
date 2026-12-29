@@ -326,6 +326,7 @@ public final class MtsPhysicsHook {
             FORCE_OUTPUT.remove(vehicle);
             ENGINE_TELEMETRY.remove(vehicle);
             DRIVETRAIN_LAYOUT.remove(vehicle);
+            MtsFourWheelSolverRuntime.clear(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
             MtsFourWheelSolverRuntime.clear(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);

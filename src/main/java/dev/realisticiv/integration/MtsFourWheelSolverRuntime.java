@@ -105,6 +105,7 @@ public final class MtsFourWheelSolverRuntime {
         if (vehicle == null) return false;
         synchronized (VEHICLES) {
             Entry entry = VEHICLES.get(vehicle);
+            if (entry != null && entry.result != null && entry.result.tick == tick) return true;
             if (entry == null || entry.sample == null || entry.sample.tick != tick) {
                 if (entry != null) {
                     entry.sample = null;
@@ -112,7 +113,6 @@ public final class MtsFourWheelSolverRuntime {
                 }
                 return false;
             }
-            if (entry.result != null && entry.result.tick == tick) return true;
 
             Sample sample = entry.sample;
             VehicleState workingState = copyState(sample.state);

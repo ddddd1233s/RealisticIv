@@ -25,7 +25,7 @@ public class MtsFourWheelSolverRuntimeTest {
             result[i] = new FourWheelSolver.WheelInput();
             result[i].inContact = true;
             result[i].surfaceGrip = 1.0;
-            result[i].slipRatio = 0.08;
+            result[i].slipRatio = i < 2 ? 0.08 : 0.0;
             result[i].slipAngleRad = 0.02;
         }
         return result;
