@@ -37,6 +37,8 @@ public final class FourWheelSolver {
         /** Dimensionless longitudinal slip ratio. */
         public double slipRatio;
         public double wheelAngularVelocityRadps;
+        /** Accumulated physical wheel rotation, radians. */
+        public double wheelAngularPositionRad;
         /** Tire slip angle in radians. */
         public double slipAngleRad;
         public double surfaceGrip = 1.0;
