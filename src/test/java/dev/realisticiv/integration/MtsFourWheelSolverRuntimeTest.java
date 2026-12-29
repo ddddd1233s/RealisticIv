@@ -25,7 +25,7 @@ public class MtsFourWheelSolverRuntimeTest {
             result[i] = new FourWheelSolver.WheelInput();
             result[i].inContact = true;
             result[i].surfaceGrip = 1.0;
-            result[i].slipRatio = i < 2 ? 0.08 : 0.0;
+            result[i].slipRatio = 0.0;
             result[i].slipAngleRad = 0.02;
         }
         return result;
@@ -72,10 +72,10 @@ public class MtsFourWheelSolverRuntimeTest {
     public void failedSolverTransactionPublishesNoPartialResult() {
         Object vehicle = vehicle();
         FourWheelSolver.WheelConfig[] configs = configs();
-        configs[0].springRateNpm = Double.MAX_VALUE;
         FourWheelSolver.WheelInput[] inputs = inputs();
-        inputs[0].compressionM = 2.0;
-        MtsFourWheelSolverRuntime.submitSample(vehicle, 11, new VehicleState(), configs, inputs);
+        VehicleState extremeMass = new VehicleState();
+        extremeMass.massKg = Double.MAX_VALUE;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 11, extremeMass, configs, inputs);
         assertFalse(MtsFourWheelSolverRuntime.step(vehicle, 11, null));
         assertNull(MtsFourWheelSolverRuntime.getLatest(vehicle));
     }
