@@ -29,10 +29,6 @@ public class MtsSuspensionTravelSensorTest {
                 .2,true,.2,"Y",true,0,goodNormal?1:0,0,true,false,.6);
         return new MtsTerrainContactAdapter.Snapshot(c);
     }
-    private MtsVehicleGeometryAdapter.Snapshot geometry(MtsGroundContactReader.CornerContact[] c) {
-        return MtsGroundContactGeometryAdapter.adapt(0,0,0,kinematics(),c)==null?null:
-                MtsVehicleGeometryAdapter.testSnapshot(0,0,0);
-    }
 
     @Test public void rejectsMalformedAndNonDownwardCalibration() {
         try {
