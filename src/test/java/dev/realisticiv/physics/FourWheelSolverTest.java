@@ -120,6 +120,20 @@ public class FourWheelSolverTest {
     }
 
     @Test
+    public void largeFiniteWheelSpeedDoesNotOverflowMeanAngularVelocity() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[0].wheelAngularVelocityRadps = Double.MAX_VALUE;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 0.01);
+
+        assertEquals(Double.MAX_VALUE, result.wheels[0].wheelAngularVelocityRadps, 0.0);
+        assertTrue(Double.isFinite(result.wheels[0].wheelAngularDisplacementRad));
+    }
+
+    @Test
     public void nonFiniteSlipInputsDoNotPoisonTheSolver() {
         FourWheelSolver.WheelInput[] input = contacts();
         input[0].slipRatio = Double.NaN;
