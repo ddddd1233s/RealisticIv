@@ -65,6 +65,7 @@ public final class WheelRotationState {
         }
         System.arraycopy(nextVelocity, 0, angularVelocityRadps, 0, 4);
         System.arraycopy(nextPosition, 0, angularPositionRad, 0, 4);
+        initialized = true;
     }
 
     public synchronized boolean isInitialized() { return initialized; }

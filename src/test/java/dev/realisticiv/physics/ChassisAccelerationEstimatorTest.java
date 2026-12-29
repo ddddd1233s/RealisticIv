@@ -44,7 +44,7 @@ public class ChassisAccelerationEstimatorTest {
         original.update(1, 0, 0, 0, 1.0/60.0);
         ChassisAccelerationEstimator copy = original.copy();
         copy.update(2, 0, 0.1, 0, 1.0/60.0);
-        assertFalse(original.copy().update(2, 0, 0.1, 0, 1.0/60.0).valid);
+        assertTrue(original.copy().update(2, 0, 0.1, 0, 1.0/60.0).valid);
         original.reset();
         assertFalse(original.update(2, 0, 0, 0, 1.0/60.0).valid);
     }

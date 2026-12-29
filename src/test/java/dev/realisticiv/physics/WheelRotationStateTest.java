@@ -63,6 +63,7 @@ public class WheelRotationStateTest {
         positions[3] = 999.0;
         assertEquals(3.0, state.getAngularVelocityRadps(0), 0.0);
         assertEquals(60.0, state.getAngularPositionRad(3), 0.0);
+        assertTrue(state.isInitialized());
 
         double[] invalidSpeeds = {7.0, 8.0, Double.NaN, 10.0};
         try {
