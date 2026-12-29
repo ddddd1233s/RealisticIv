@@ -121,6 +121,14 @@ public final class MtsPhysicsHook {
         postGround.remove(vehicle);
     }
 
+    /** Removes a suspension snapshot and breaks its differentiator history for one vehicle. */
+    static <K, V> void clearSuspensionTelemetry(
+            Map<K, V> snapshots, Map<K, FourWheelSuspensionKinematics> trackers, K vehicle) {
+        snapshots.remove(vehicle);
+        FourWheelSuspensionKinematics tracker = trackers.get(vehicle);
+        if (tracker != null) tracker.invalidate();
+    }
+
     public static void beforeMtsForces(Object candidate) {
         if (!(candidate instanceof Entity)) return;
         Entity vehicle = (Entity) candidate;
@@ -303,6 +311,7 @@ public final class MtsPhysicsHook {
      */
     private static void invalidateTerrainTelemetry(Entity vehicle) {
         TERRAIN_CONTACTS.remove(vehicle);
+        invalidateSuspensionTelemetry(vehicle);
         if (vehicle.world == null) {
             TERRAIN_CLEARANCE.remove(vehicle);
             return;
@@ -432,6 +441,12 @@ public final class MtsPhysicsHook {
         return contacts == null ? MtsGroundContactReader.emptyCorners() : contacts.clone();
     }
 
+    /** Clears both the public measurement and solver provenance after any sensor gap. */
+    private static void invalidateSuspensionTelemetry(Entity vehicle) {
+        clearSuspensionTelemetry(SUSPENSION_TELEMETRY, SUSPENSION_KINEMATICS, vehicle);
+        clearMeasuredSuspension(vehicle);
+    }
+
     private static void updateSuspensionTravel(Entity vehicle,
             MtsVehicleKinematicsReader.Snapshot kinematics,
             MtsVehicleGeometryAdapter.Snapshot geometry,
@@ -439,8 +454,7 @@ public final class MtsPhysicsHook {
             MtsTerrainContactAdapter.Snapshot terrain, long tick) {
         MtsSuspensionTravelSensor.Calibration calibration = SUSPENSION_CALIBRATIONS.get(vehicle);
         if (calibration == null) {
-            SUSPENSION_TELEMETRY.remove(vehicle);
-            clearMeasuredSuspension(vehicle);
+            invalidateSuspensionTelemetry(vehicle);
             return;
         }
         FourWheelSuspensionKinematics tracker;
@@ -465,9 +479,7 @@ public final class MtsPhysicsHook {
                 applyMeasuredSuspension(vehicle, result);
             }
         } catch (RuntimeException invalid) {
-            tracker.invalidate();
-            SUSPENSION_TELEMETRY.remove(vehicle);
-            clearMeasuredSuspension(vehicle);
+            invalidateSuspensionTelemetry(vehicle);
         }
     }
 
@@ -513,15 +525,13 @@ public final class MtsPhysicsHook {
         if (vehicle == null || calibration == null)
             throw new IllegalArgumentException("Vehicle and explicit suspension calibration are required");
         SUSPENSION_CALIBRATIONS.put(vehicle, calibration);
-        SUSPENSION_KINEMATICS.remove(vehicle);
-        SUSPENSION_TELEMETRY.remove(vehicle);
+        invalidateSuspensionTelemetry(vehicle);
     }
 
     public static void unregisterSuspensionCalibration(Entity vehicle) {
         if (vehicle != null) {
             SUSPENSION_CALIBRATIONS.remove(vehicle);
-            SUSPENSION_KINEMATICS.remove(vehicle);
-            SUSPENSION_TELEMETRY.remove(vehicle);
+            invalidateSuspensionTelemetry(vehicle);
         }
     }
 

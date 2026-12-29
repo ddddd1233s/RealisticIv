@@ -38,6 +38,30 @@ public class MtsPhysicsHookTelemetryTest {
         assertEquals("current", snapshots.get("vehicle-b"));
     }
     @Test
+    public void suspensionInvalidationClearsSnapshotAndResetsVelocityHistory() {
+        Map<String, String> snapshots = new HashMap<String, String>();
+        Map<String, dev.realisticiv.physics.FourWheelSuspensionKinematics> trackers =
+                new HashMap<String, dev.realisticiv.physics.FourWheelSuspensionKinematics>();
+        dev.realisticiv.physics.FourWheelSuspensionKinematics tracker =
+                new dev.realisticiv.physics.FourWheelSuspensionKinematics();
+        double[] rest = {1.0, 1.0, 1.0, 1.0};
+        double[] measured = {0.8, 0.8, 0.8, 0.8};
+        double[] compression = {0.4, 0.4, 0.4, 0.4};
+        double[] droop = {0.2, 0.2, 0.2, 0.2};
+        tracker.update(17L, rest, measured, compression, droop, 0.05);
+        snapshots.put("vehicle", "stale measurement");
+        trackers.put("vehicle", tracker);
+
+        MtsPhysicsHook.clearSuspensionTelemetry(snapshots, trackers, "vehicle");
+
+        assertFalse(snapshots.containsKey("vehicle"));
+        // A repeated tick is accepted only because the old derivative history was invalidated.
+        dev.realisticiv.physics.FourWheelSuspensionKinematics.Result reseeded =
+                tracker.update(17L, rest, measured, compression, droop, 0.05);
+        assertEquals(0.0, reseeded.getCompressionVelocityMps(0), 0.0);
+    }
+
+    @Test
     public void beginningNewUpdateClearsEveryPreviousPostStepBoundary() {
         Map<String, String> forceOutput = new HashMap<String, String>();
         Map<String, String> postForce = new HashMap<String, String>();
