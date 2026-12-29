@@ -330,3 +330,8 @@ The chassis velocity adapter now normalizes heading and side vectors with scale-
 ### Safe MTS kinematics snapshot deltas
 
 MTS snapshot differences now preserve unavailable samples as `NaN` and reject subtraction results that overflow to infinity. This is applied independently to motion, velocity, rotation, and orientation components, so one bad or unavailable component does not discard the remaining valid deltas. The delta remains in native MTS units; no angle wrapping or unit conversion is inferred.
+
+
+### Per-update MTS post-step telemetry isolation
+
+At the beginning of each server-side vehicle update, force-output, post-force, and post-ground snapshots from the preceding update are cleared before new measurements are captured. This prevents a missing or delayed transformer callback from exposing a mixed-tick ground-operation delta or stale force output as if it belonged to the current update. The reset is scoped to the current vehicle and does not affect other vehicles. Stock MTS physics execution is unchanged.
