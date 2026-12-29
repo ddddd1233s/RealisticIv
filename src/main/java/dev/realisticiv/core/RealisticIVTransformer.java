@@ -90,7 +90,10 @@ public final class RealisticIVTransformer implements IClassTransformer {
                         + "installing force telemetry only.");
             }
 
-            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            // The injected IFEQ creates a new basic-block target. Recompute StackMapTable
+            // frames as well as max stack/locals, otherwise Java 8 may reject the MTS class
+            // with VerifyError when a vehicle is first loaded (including pack vehicles).
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
             classNode.accept(writer);
             MtsTransformerStatus.markInstalled();
             System.out.println("[RealisticIV] Installed MTS pre/post-force hooks"
