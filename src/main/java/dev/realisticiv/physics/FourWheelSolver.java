@@ -170,7 +170,7 @@ public final class FourWheelSolver {
                     "wheel angular-velocity delta"), "wheel angular velocity");
             out.wheelAngularVelocityRadps = nextWheelSpeed;
             out.wheelAngularDisplacementRad = checked(
-                    checked((wheelSpeed + nextWheelSpeed) * 0.5,
+                    checked(wheelSpeed * 0.5 + nextWheelSpeed * 0.5,
                     "mean wheel angular velocity") * dtSeconds,
                     "wheel angular displacement");
         }
