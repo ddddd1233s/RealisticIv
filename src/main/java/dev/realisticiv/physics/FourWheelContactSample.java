@@ -117,6 +117,10 @@ public final class FourWheelContactSample {
             input.wheelAngularVelocityRadps = contact.wheelAngularVelocityRadps;
             input.wheelAngularPositionRad = contact.wheelAngularPositionRad;
             input.inContact = contact.inContact;
+            input.hasMeasuredSuspensionState = true;
+            input.hasMeasuredSlipState = true;
+            input.hasCalibratedSurfaceGrip = contact.surfaceGrip > 0.0;
+            input.hasIndependentWheelSpinState = true;
             return input;
         }
     }

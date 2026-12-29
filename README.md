@@ -516,3 +516,16 @@ grip/stiffness, and at least two wheels are in contact. The stock MTS wheel
 reader intentionally supplies zero grip, so it cannot pass this gate. Missing,
 stale, invalid or failed writeback keeps stock operations enabled. Replacement
 is disabled by default; yaw units/offset require calibration before enabling.
+
+
+## Force-input provenance gate
+
+The live MTS replacement now distinguishes numeric placeholders from measured
+physics inputs. Each wheel input carries explicit provenance for suspension
+travel, tire slip, calibrated grip, and independent wheel rotation. The MTS
+24.0.0 adapter currently supplies only contact geometry and animation-derived
+diagnostics; its neutral zero placeholders cannot pass the replacement gate.
+A complete SI `FourWheelContactSample` marks its measured channels, while
+solver-owned wheel rotation is marked separately. Missing provenance on even
+one corner keeps stock MTS ground operations active. This is a safety gate,
+not a claim that stock MTS already exposes suspension travel or tire slip.

@@ -18,6 +18,7 @@ public final class WheelRotationState {
         for (int i = 0; i < 4; i++) {
             inputs[i].wheelAngularVelocityRadps = angularVelocityRadps[i];
             inputs[i].wheelAngularPositionRad = angularPositionRad[i];
+            inputs[i].hasIndependentWheelSpinState = true;
         }
     }
 

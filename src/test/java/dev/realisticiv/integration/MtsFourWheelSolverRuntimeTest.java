@@ -30,6 +30,10 @@ public class MtsFourWheelSolverRuntimeTest {
             result[i].surfaceGrip = 1.0;
             result[i].slipRatio = 0.0;
             result[i].slipAngleRad = 0.02;
+            result[i].hasMeasuredSuspensionState = true;
+            result[i].hasMeasuredSlipState = true;
+            result[i].hasCalibratedSurfaceGrip = true;
+            result[i].hasIndependentWheelSpinState = true;
         }
         return result;
     }
@@ -155,6 +159,34 @@ public class MtsFourWheelSolverRuntimeTest {
         assertEquals(0.05, inputs[0].compressionM, 1.0e-9);
         assertEquals(0.04, inputs[1].compressionM, 1.0e-9);
         assertEquals(0.0, inputs[0].compressionVelocityMps, 0.0);
+    }
+
+
+    @Test
+    public void profileCannotEnableWritebackWhenAnyForceInputLacksMeasurementProvenance() {
+        Object vehicle = vehicle();
+        FourWheelVehicleProfile profile = new FourWheelVehicleProfile(1400.0, 2200.0, configs());
+        FourWheelSolver.WheelInput[] incomplete = inputs();
+        incomplete[2].hasMeasuredSlipState = false;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 47, new VehicleState(),
+                configs(), incomplete, profile);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 47, null));
+        assertFalse(MtsFourWheelSolverRuntime.getLatest(vehicle).groundReplacementReady);
+    }
+
+    @Test
+    public void explicitFourWheelContactSampleCarriesMeasurementProvenance() {
+        FourWheelContactSample.WheelContact[] contacts = new FourWheelContactSample.WheelContact[4];
+        for (int i = 0; i < 4; i++) contacts[i] = new FourWheelContactSample.WheelContact(
+                0.02, 0.01, 0.04, 0.02, 1.1, 8.0, 2.0, true);
+        FourWheelSolver.WheelInput[] converted =
+                new FourWheelContactSample(contacts).toSolverInputs(configs());
+        for (FourWheelSolver.WheelInput input : converted) {
+            assertTrue(input.hasMeasuredSuspensionState);
+            assertTrue(input.hasMeasuredSlipState);
+            assertTrue(input.hasCalibratedSurfaceGrip);
+            assertTrue(input.hasIndependentWheelSpinState);
+        }
     }
 
     @Test

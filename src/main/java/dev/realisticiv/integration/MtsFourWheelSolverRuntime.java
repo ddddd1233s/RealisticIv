@@ -236,7 +236,9 @@ public final class MtsFourWheelSolverRuntime {
         int contacts = 0;
         for (int i = 0; i < 4; i++) {
             FourWheelSolver.WheelConfig c = configs[i]; FourWheelSolver.WheelInput in = inputs[i];
-            if (c == null || in == null || !finitePositive(c.wheelRadiusM) || !finitePositive(c.wheelInertiaKgM2) || !finitePositive(c.longitudinalStiffnessN) || !finitePositive(c.corneringStiffnessN) || !finitePositive(in.surfaceGrip) || !Double.isFinite(in.slipRatio) || !Double.isFinite(in.slipAngleRad) || !Double.isFinite(in.compressionM) || !Double.isFinite(in.compressionVelocityMps) || !Double.isFinite(in.wheelAngularVelocityRadps) || !Double.isFinite(in.wheelAngularPositionRad)) return false;
+            if (c == null || in == null || !finitePositive(c.wheelRadiusM) || !finitePositive(c.wheelInertiaKgM2) || !finitePositive(c.longitudinalStiffnessN) || !finitePositive(c.corneringStiffnessN) || !finitePositive(in.surfaceGrip) || !in.hasCalibratedSurfaceGrip
+                    || !in.hasMeasuredSlipState || !in.hasMeasuredSuspensionState
+                    || !in.hasIndependentWheelSpinState || !Double.isFinite(in.slipRatio) || !Double.isFinite(in.slipAngleRad) || !Double.isFinite(in.compressionM) || !Double.isFinite(in.compressionVelocityMps) || !Double.isFinite(in.wheelAngularVelocityRadps) || !Double.isFinite(in.wheelAngularPositionRad)) return false;
             if (in.inContact) contacts++;
         }
         return contacts >= 2;
@@ -296,6 +298,10 @@ public final class MtsFourWheelSolverRuntime {
             to.slipAngleRad = from.slipAngleRad;
             to.surfaceGrip = from.surfaceGrip;
             to.inContact = from.inContact;
+            to.hasMeasuredSuspensionState = from.hasMeasuredSuspensionState;
+            to.hasMeasuredSlipState = from.hasMeasuredSlipState;
+            to.hasCalibratedSurfaceGrip = from.hasCalibratedSurfaceGrip;
+            to.hasIndependentWheelSpinState = from.hasIndependentWheelSpinState;
             copy[i] = to;
         }
         return copy;

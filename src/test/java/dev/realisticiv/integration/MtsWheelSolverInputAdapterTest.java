@@ -1,6 +1,7 @@
 package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.WheelRotationState;
+import dev.realisticiv.physics.FourWheelSolver;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -67,6 +68,22 @@ public class MtsWheelSolverInputAdapterTest {
         assertEquals(-6.0, next.inputs[3].wheelAngularVelocityRadps, 0.0);
         assertEquals(-12.0, next.inputs[3].wheelAngularPositionRad, 0.0);
         assertTrue(Double.isNaN(next.wheelCircumferentialSpeedMps[0]));
+    }
+
+
+    @Test
+    public void mtsTelemetryPlaceholdersNeverClaimMeasuredTireOrSuspensionInputs() {
+        MtsWheelContactReader.CornerContact[] corners = MtsWheelContactReader.emptyCorners();
+        for (int i = 0; i < 4; i++) corners[i] = new MtsWheelContactReader.CornerContact(
+                i, 1, 0.0, 0.0, i < 2 ? 1.0 : -1.0, 1.0, 0.3, 0.8, 100.0, 100.0);
+        MtsWheelSolverInputAdapter.AdaptedWheels adapted =
+                MtsWheelSolverInputAdapter.adapt(corners, new WheelRotationState());
+        for (FourWheelSolver.WheelInput input : adapted.inputs) {
+            assertFalse(input.hasMeasuredSuspensionState);
+            assertFalse(input.hasMeasuredSlipState);
+            assertFalse(input.hasCalibratedSurfaceGrip);
+            assertTrue(input.hasIndependentWheelSpinState);
+        }
     }
 
     @Test(expected = IllegalArgumentException.class)

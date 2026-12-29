@@ -43,6 +43,11 @@ public final class FourWheelSolver {
         public double slipAngleRad;
         public double surfaceGrip = 1.0;
         public boolean inContact = true;
+        /** Provenance flags; defaults are false so neutral adapter placeholders cannot authorize live writeback. */
+        public boolean hasMeasuredSuspensionState;
+        public boolean hasMeasuredSlipState;
+        public boolean hasCalibratedSurfaceGrip;
+        public boolean hasIndependentWheelSpinState;
 
         /** Copies measured SI suspension travel into the solver input. */
         public void applySuspensionKinematics(SuspensionKinematics.Result suspension) {
