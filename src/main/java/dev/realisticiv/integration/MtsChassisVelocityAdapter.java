@@ -47,18 +47,16 @@ public final class MtsChassisVelocityAdapter {
             return Velocity.invalid();
         }
 
-        double headingLength = length(state.headingX, state.headingY, state.headingZ);
-        double sideLength = length(state.sideX, state.sideY, state.sideZ);
-        if (!finitePositive(headingLength) || !finitePositive(sideLength)) {
-            return Velocity.invalid();
-        }
+        double[] heading = normalized(state.headingX, state.headingY, state.headingZ);
+        double[] side = normalized(state.sideX, state.sideY, state.sideZ);
+        if (heading == null || side == null) return Velocity.invalid();
 
-        double headingX = state.headingX / headingLength;
-        double headingY = state.headingY / headingLength;
-        double headingZ = state.headingZ / headingLength;
-        double sideX = state.sideX / sideLength;
-        double sideY = state.sideY / sideLength;
-        double sideZ = state.sideZ / sideLength;
+        double headingX = heading[0];
+        double headingY = heading[1];
+        double headingZ = heading[2];
+        double sideX = side[0];
+        double sideY = side[1];
+        double sideZ = side[2];
 
         double scale = MTS_TICKS_PER_SECOND;
         double worldX = state.motionX * scale;
@@ -90,12 +88,16 @@ public final class MtsChassisVelocityAdapter {
         return (normalizedDot * magnitude) * scale;
     }
 
-    private static double length(double x, double y, double z) {
-        return Math.hypot(Math.hypot(x, y), z);
-    }
-
-    private static boolean finitePositive(double value) {
-        return finite(value) && value > 1.0E-9;
+    /** Scale-first normalization also handles finite vectors whose true norm exceeds Double.MAX_VALUE. */
+    private static double[] normalized(double x, double y, double z) {
+        double scale = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+        if (!finite(scale) || scale <= 1.0E-9) return null;
+        double sx = x / scale;
+        double sy = y / scale;
+        double sz = z / scale;
+        double length = Math.hypot(Math.hypot(sx, sy), sz);
+        if (!finite(length) || length == 0.0) return null;
+        return new double[] {sx / length, sy / length, sz / length};
     }
 
     private static boolean finite(double value) {
