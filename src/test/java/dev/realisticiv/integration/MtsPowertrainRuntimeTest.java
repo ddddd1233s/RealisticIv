@@ -1,6 +1,7 @@
 package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
+import dev.realisticiv.physics.FourWheelSolver;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -80,4 +81,47 @@ public class MtsPowertrainRuntimeTest {
         assertNull(MtsPowertrainRuntime.getLatest(v));
         assertNotNull(MtsPowertrainRuntime.update(v));
     }
+
+    @Test
+    public void liveTorqueIsCopiedToActualDrivenSolverCorners() {
+        MtsPowertrainAdapterTest.Vehicle v = vehicle();
+        MtsPowertrainRuntime.register(v, new MtsPowertrainAdapter.EngineProfile[] {profile()});
+        assertNotNull(MtsPowertrainRuntime.update(v));
+        FourWheelSolver.WheelConfig[] wheels = configs();
+        assertTrue(MtsPowertrainRuntime.applyLatestTorqueTo(v, wheels));
+        assertArrayEquals(new double[] {1080, 1080, 0, 0}, driveTorques(wheels), 1.0e-9);
+    }
+
+    @Test
+    public void invalidCurrentTorqueClearsEveryPreviousWheelOutput() {
+        MtsPowertrainAdapterTest.Vehicle v = vehicle();
+        MtsPowertrainRuntime.register(v, new MtsPowertrainAdapter.EngineProfile[] {profile()});
+        MtsPowertrainRuntime.update(v);
+        FourWheelSolver.WheelConfig[] wheels = configs();
+        assertTrue(MtsPowertrainRuntime.applyLatestTorqueTo(v, wheels));
+        v.throttleVar.currentValue = Double.NaN;
+        assertNull(MtsPowertrainRuntime.update(v));
+        assertFalse(MtsPowertrainRuntime.applyLatestTorqueTo(v, wheels));
+        assertArrayEquals(new double[] {0, 0, 0, 0}, driveTorques(wheels), 0.0);
+    }
+
+    @Test
+    public void absentVehicleSampleClearsAllFourConfigs() {
+        FourWheelSolver.WheelConfig[] wheels = configs();
+        for (FourWheelSolver.WheelConfig wheel : wheels) wheel.driveTorqueNm = 123.0;
+        assertFalse(MtsPowertrainRuntime.applyLatestTorqueTo(new Object(), wheels));
+        assertArrayEquals(new double[] {0, 0, 0, 0}, driveTorques(wheels), 0.0);
+    }
+
+    private FourWheelSolver.WheelConfig[] configs() {
+        FourWheelSolver.WheelConfig[] wheels = new FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < wheels.length; i++) wheels[i] = new FourWheelSolver.WheelConfig();
+        return wheels;
+    }
+
+    private double[] driveTorques(FourWheelSolver.WheelConfig[] wheels) {
+        return new double[] {wheels[0].driveTorqueNm, wheels[1].driveTorqueNm,
+                wheels[2].driveTorqueNm, wheels[3].driveTorqueNm};
+    }
+
 }

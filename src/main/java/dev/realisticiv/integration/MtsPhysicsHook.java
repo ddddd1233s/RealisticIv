@@ -7,6 +7,7 @@ import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
+import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
@@ -289,6 +290,10 @@ public final class MtsPhysicsHook {
             FORCE_OUTPUT.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
+            MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
+            if (solverWheels != null) {
+                MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
+            }
             return;
         }
         try {
@@ -304,6 +309,9 @@ public final class MtsPhysicsHook {
             publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
             // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
             MtsPowertrainRuntime.update(vehicle);
+            MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
+            MtsPowertrainRuntime.applyLatestTorqueTo(vehicle,
+                    solverWheels == null ? null : solverWheels.configs);
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
@@ -312,6 +320,10 @@ public final class MtsPhysicsHook {
             ENGINE_TELEMETRY.remove(vehicle);
             DRIVETRAIN_LAYOUT.remove(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
+            MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
+            if (solverWheels != null) {
+                MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
+            }
             POST_FORCE_KINEMATICS.remove(vehicle);
             LOGGER.warn("MTS post-force capture failed; stale post-force telemetry was cleared.", error);
         }

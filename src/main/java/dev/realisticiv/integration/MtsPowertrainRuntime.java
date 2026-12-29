@@ -62,6 +62,37 @@ public final class MtsPowertrainRuntime {
         return result.copy();
     }
 
+    /**
+     * Copies this vehicle's latest validated SI wheel torque into its four
+     * solver configs. Missing/invalid samples clear all four outputs.
+     */
+    public static boolean applyLatestTorqueTo(Object vehicle,
+            dev.realisticiv.physics.FourWheelSolver.WheelConfig[] wheels) {
+        if (wheels == null || wheels.length != 4) {
+            throw new IllegalArgumentException("Exactly four wheel configs are required");
+        }
+        for (dev.realisticiv.physics.FourWheelSolver.WheelConfig wheel : wheels) {
+            if (wheel == null) throw new IllegalArgumentException("Wheel configs cannot contain null");
+        }
+        PowertrainTorqueDistributor.Result result = vehicle == null ? null : getLatest(vehicle);
+        if (result == null) {
+            for (dev.realisticiv.physics.FourWheelSolver.WheelConfig wheel : wheels) {
+                wheel.driveTorqueNm = 0.0;
+            }
+            return false;
+        }
+        for (double torque : result.wheelDriveTorqueNm) {
+            if (!Double.isFinite(torque)) {
+                for (dev.realisticiv.physics.FourWheelSolver.WheelConfig wheel : wheels) {
+                    wheel.driveTorqueNm = 0.0;
+                }
+                return false;
+            }
+        }
+        result.applyTo(wheels);
+        return true;
+    }
+
     /** Returns a detached result; callers cannot mutate the runtime cache. */
     public static PowertrainTorqueDistributor.Result getLatest(Object vehicle) {
         if (vehicle == null) return null;

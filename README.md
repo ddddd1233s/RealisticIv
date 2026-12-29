@@ -408,3 +408,12 @@ MtsPowertrainRuntime now stores explicit engine profiles and the latest calculat
 Profiles are copied on registration. Missing or invalid telemetry clears the previous result; unregistering removes both configuration and output. A failed current-tick sample clears only the result and retains the profile for the next valid tick. Result arrays are defensively copied.
 
 Safety boundary: this stage connects live MTS telemetry to per-vehicle SI wheel-torque calculation, but it does not yet assign torque to FourWheelSolver.WheelConfig, advance PhysicsEngine, or write forces/velocity to the MTS entity. Pack-specific profiles remain explicit inputs; no universal torque curve, final-drive ratio or efficiency is fabricated. Stock MTS physics continues unchanged.
+
+
+## Live MTS powertrain torque handoff to solver wheel inputs
+
+After the server-side MTS force boundary refreshes engine telemetry and driven-wheel topology, the per-vehicle powertrain runtime copies its current SI torque result into that vehicle's four `FourWheelSolver.WheelConfig.driveTorqueNm` values. The FL/FR/RL/RR distribution therefore reaches the live solver input DTOs built from the current pre-force wheel sample. Front-, rear-, and all-wheel-drive layouts are respected through the existing identity-mapped MTS wheel topology.
+
+If the current engine sample is missing, invalid, unavailable on a client/detached entity, or fails during capture, all four staged drive-torque values are reset to zero. A previous tick's torque cannot remain latched. The operation validates the complete four-wheel target before writing any corner, and it never interprets MTS's unverified native force accumulator as SI torque.
+
+**Boundary:** this completes the powertrain-to-wheel-config handoff, not the live physics replacement. `PhysicsEngine.stepWithWheels()` is still not invoked by the MTS hook, and the current MTS adapter still lacks calibrated tire grip, measured suspension travel, tire slip, brake torque, and validated force/network writeback. Stock MTS movement remains active.
