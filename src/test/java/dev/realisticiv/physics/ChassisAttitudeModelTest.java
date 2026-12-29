@@ -31,7 +31,7 @@ public class ChassisAttitudeModelTest {
     @Test public void bodyAttitudeIntegratesAndRespectsCalibratedLimits(){
         ChassisAttitudeModel model=new ChassisAttitudeModel();
         ChassisAttitudeModel.Config c=new ChassisAttitudeModel.Config();c.rollDampingNms=0;c.maxRollRad=.02;
-        FourWheelSolver.AxleResult r=new FourWheelSolver.AxleResult();r.rollMomentNm=5000;
+        FourWheelSolver.AxleResult r=new FourWheelSolver.AxleResult();r.rollMomentNm=6000;
         ChassisAttitudeModel.State s=model.step(r,c,.05);
         assertTrue(s.rollRad>0);assertEquals(.02,s.rollRad,0);
         assertTrue(s.rollRateRadps<=0);
