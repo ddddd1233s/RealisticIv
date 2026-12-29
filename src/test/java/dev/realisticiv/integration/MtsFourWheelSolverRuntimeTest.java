@@ -47,6 +47,7 @@ public class MtsFourWheelSolverRuntimeTest {
         assertNotNull(result);
         assertEquals(42, result.tick);
         assertTrue(result.axle.totalNormalLoadN > 0.0);
+        assertFalse("Unprofiled solver data must never suppress stock MTS physics", result.groundReplacementReady);
         assertNotNull(result.vertical);
         assertNotNull(result.attitude);
         assertFalse(result.vertical.airborne);
@@ -80,6 +81,7 @@ public class MtsFourWheelSolverRuntimeTest {
         assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 43, null));
         MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
         assertNotNull(result);
+        assertTrue("Profiled four-corner tire samples should pass the writeback readiness gate", result.groundReplacementReady);
         assertEquals(1450.0, result.predictedState.massKg, 0.0);
         assertEquals(2450.0, result.predictedState.yawInertia, 0.0);
         assertTrue(result.axle.totalNormalLoadN > 1450.0 * 9.80665 * 0.99);
