@@ -87,12 +87,29 @@ public final class FourWheelSolver {
      */
     public static AxleResult solve(WheelConfig[] configs, WheelInput[] inputs,
                                    double sprungMassKg, double dtSeconds) {
+        return solveInternal(configs, inputs, sprungMassKg, dtSeconds, null);
+    }
+
+    /** Explicit SI chassis acceleration and calibrated CG load-transfer path. */
+    public static AxleResult solve(WheelConfig[] configs, WheelInput[] inputs,
+                                   double sprungMassKg, double dtSeconds,
+                                   WheelLoadTransfer.Input loadTransfer) {
+        return solveInternal(configs, inputs, sprungMassKg, dtSeconds, loadTransfer);
+    }
+
+    private static AxleResult solveInternal(WheelConfig[] configs, WheelInput[] inputs,
+                                   double sprungMassKg, double dtSeconds,
+                                   WheelLoadTransfer.Input loadTransfer) {
         if (configs == null || inputs == null || configs.length != 4 || inputs.length != 4)
             throw new IllegalArgumentException("Exactly four wheel configs and inputs are required");
         if (!(dtSeconds > 0.0) || !finite(dtSeconds)
                 || !(sprungMassKg > 0.0) || !finite(sprungMassKg))
             throw new IllegalArgumentException("Mass and timestep must be finite and positive");
 
+        double[] baseLoads = loadTransfer == null
+                ? new double[] { sprungMassKg * G / 4.0, sprungMassKg * G / 4.0,
+                                 sprungMassKg * G / 4.0, sprungMassKg * G / 4.0 }
+                : WheelLoadTransfer.calculate(configs, sprungMassKg, loadTransfer);
         AxleResult total = new AxleResult();
         for (int i = 0; i < 4; i++) {
             WheelConfig c = configs[i];
@@ -114,7 +131,7 @@ public final class FourWheelSolver {
                 double damper = checked(Math.max(0.0, finiteOrZero(c.damperRateNspm))
                         * compressionVelocity, "damper force");
                 out.suspensionForceN = Math.max(0.0, checked(spring + damper, "suspension force"));
-                double staticLoad = checked(sprungMassKg * G / 4.0, "static wheel load");
+                double staticLoad = checked(baseLoads[i], "static wheel load");
                 out.normalLoadN = Math.max(0.0, checked(staticLoad + out.suspensionForceN,
                         "wheel normal load"));
                 total.totalNormalLoadN = checked(total.totalNormalLoadN + out.normalLoadN,

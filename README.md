@@ -462,3 +462,10 @@ The MTS hook exposes a weak-keyed per-entity tracker API for integrations that c
 The four-wheel solver now routes contact-patch force generation through `TireForceModel`. Longitudinal and lateral force build progressively from the calibrated stiffness at small slip, then smoothly approach the measured/calibrated μ·Fz limit using a brush-style tanh response. Longitudinal and lateral demand share one friction circle, so cornering consumes grip otherwise available for acceleration/braking and vice versa. This removes the abrupt linear-force clipping transition while preserving the explicit SI stiffness and surface-grip inputs.
 
 No surface coefficient is inferred from Minecraft block slipperiness or MTS friction accumulators. The model only becomes representative when a real adapter supplies measured slip and calibrated grip. It remains part of the shadow solver; this commit does not activate force writeback into stock MTS movement.
+
+
+## Four-corner dynamic load transfer
+
+`WheelLoadTransfer` calculates calibrated FL/FR/RL/RR normal loads from the wheel rectangle, center-of-gravity position and height, and explicit longitudinal/lateral acceleration in SI units. Acceleration transfers load rearward, braking transfers it forward, and cornering transfers it to the outside wheels. The four-wheel solver uses these corner loads before calculating each tire's friction limit, so reduced wheel load also reduces available tire force and sufficiently high transfer can lift a wheel.
+
+The acceleration and CG values must come from a calibrated adapter; they are not guessed from MTS-native telemetry. The legacy solver overload remains compatible and retains equal static loads. This is solver-side functionality only, not live MTS force writeback.
