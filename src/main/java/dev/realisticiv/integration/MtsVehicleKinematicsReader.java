@@ -53,8 +53,8 @@ public final class MtsVehicleKinematicsReader {
         Object rotation = field(vehicle.getClass(), "rotation").get(vehicle);
         Object orientation = field(vehicle.getClass(), "orientation").get(vehicle);
         Object motion = field(vehicle.getClass(), "motion").get(vehicle);
-        Object rotationAngles = field(rotation.getClass(), "angles").get(rotation);
-        Object orientationAngles = field(orientation.getClass(), "angles").get(orientation);
+        Object rotationAngles = nestedField(rotation, "angles");
+        Object orientationAngles = nestedField(orientation, "angles");
 
         return new Snapshot(mass,
                 number(field(vehicle.getClass(), "currentMass").get(vehicle)),
@@ -68,9 +68,14 @@ public final class MtsVehicleKinematicsReader {
                 coordinate(motion, "x"), coordinate(motion, "y"), coordinate(motion, "z"));
     }
 
+    private static Object nestedField(Object owner, String name)
+            throws ReflectiveOperationException {
+        return owner == null ? null : field(owner.getClass(), name).get(owner);
+    }
+
     private static double coordinate(Object point, String axis)
             throws ReflectiveOperationException {
-        return number(field(point.getClass(), axis).get(point));
+        return point == null ? Double.NaN : number(field(point.getClass(), axis).get(point));
     }
 
     private static double number(Object value) {
