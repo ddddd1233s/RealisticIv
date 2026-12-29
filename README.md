@@ -290,3 +290,8 @@ The update hook now removes cached pre-force snapshots when a required capture f
 Post-force and post-ground capture failures now clear their respective cached snapshots instead of leaving a previous update's values visible. This prevents diagnostic consumers from treating stale telemetry as a current-tick measurement after reflection/API failures. The change is fail-closed telemetry handling only: it does not activate the replacement solver or alter stock MTS movement.
 
 The same invalidation path also runs when a hook is invoked without a live server-side world (null or remote world). It clears post-force kinematics, post-ground snapshots, and force-output snapshots as well, so callers cannot accidentally combine data from an earlier server tick with an entity that is no longer being sampled server-side.
+
+
+### MTS wheel telemetry averaging bounds
+
+Grounded-device corner telemetry and static wheel-reference positions are averaged with an incremental weighted mean instead of summing all samples before division. This avoids overflow when several individually finite MTS values have a sum outside the representable double range, and also handles large samples with opposite signs without an overflowing subtraction. Invalid/non-finite source samples remain excluded by the existing reader checks. This protects the telemetry aggregation boundary; it does not change wheel physics, infer suspension travel, or make the MTS animation speed an independent wheel-speed sensor.
