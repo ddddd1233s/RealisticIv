@@ -325,3 +325,8 @@ The chassis-kinematics reader now treats absent vector groups and absent nested 
 ### Numerically stable MTS chassis velocity conversion
 
 The chassis velocity adapter now normalizes heading and side vectors with scale-first arithmetic, so finite basis vectors remain usable even when their unscaled Euclidean norm is outside the representable `double` range. Local velocity projections are also evaluated after scaling motion components, avoiding intermediate overflow when large terms cancel. The resulting world-space velocity and both local projections must still be finite; genuinely unrepresentable output is reported as invalid rather than clamped or guessed.
+
+
+### Safe MTS kinematics snapshot deltas
+
+MTS snapshot differences now preserve unavailable samples as `NaN` and reject subtraction results that overflow to infinity. This is applied independently to motion, velocity, rotation, and orientation components, so one bad or unavailable component does not discard the remaining valid deltas. The delta remains in native MTS units; no angle wrapping or unit conversion is inferred.
