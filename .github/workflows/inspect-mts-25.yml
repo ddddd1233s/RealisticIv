@@ -68,6 +68,10 @@ jobs:
           } > mts-api-report/world-collision-bytecode-evidence.txt
           cat mts-api-report/suspension-candidate-classes.txt
           cat mts-api-report/suspension-bytecode-evidence.txt
+      - name: Verify required MTS 25.0.0 physics API
+        run: |
+          chmod +x scripts/verify-mts-25-api.sh
+          scripts/verify-mts-25-api.sh mts-api-report
       - name: Upload API inspection report
         uses: actions/upload-artifact@v4
         with:
