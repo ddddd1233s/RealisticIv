@@ -51,6 +51,52 @@ public class FourWheelSolverTest {
     }
 
     @Test
+    public void progressiveTireForceRisesSmoothlyAndApproachesGripLimit() {
+        double load = 3000.0;
+        double limit = 0.9 * load;
+        TireForceModel.Result low = TireForceModel.calculate(80000.0, 0.002,
+                60000.0, 0.0, 0.9, load);
+        TireForceModel.Result medium = TireForceModel.calculate(80000.0, 0.02,
+                60000.0, 0.0, 0.9, load);
+        TireForceModel.Result high = TireForceModel.calculate(80000.0, 0.20,
+                60000.0, 0.0, 0.9, load);
+        assertTrue(low.longitudinalForceN > 0.0);
+        assertTrue(medium.longitudinalForceN > low.longitudinalForceN);
+        assertTrue(high.longitudinalForceN > medium.longitudinalForceN);
+        assertTrue(high.longitudinalForceN < limit);
+        assertTrue(high.longitudinalForceN > limit * 0.98);
+    }
+
+    @Test
+    public void combinedSlipSharesGripWithoutExceedingFrictionCircle() {
+        TireForceModel.Result result = TireForceModel.calculate(90000.0, 0.25,
+                70000.0, 0.35, 1.0, 4000.0);
+        assertTrue(result.longitudinalForceN > 0.0);
+        assertTrue(result.lateralForceN < 0.0);
+        assertTrue(result.combinedForceN <= result.frictionLimitN + 1.0e-8);
+        assertTrue(Math.abs(result.longitudinalForceN) < result.frictionLimitN);
+        assertTrue(Math.abs(result.lateralForceN) < result.frictionLimitN);
+    }
+
+    @Test
+    public void tireForceIsContinuousAroundGripTransitionAndZeroWhenGripIsZero() {
+        double load = 2500.0;
+        TireForceModel.Result below = TireForceModel.calculate(70000.0, 0.04999,
+                65000.0, 0.0, 0.8, load);
+        TireForceModel.Result above = TireForceModel.calculate(70000.0, 0.05001,
+                65000.0, 0.0, 0.8, load);
+        assertTrue(Math.abs(above.longitudinalForceN - below.longitudinalForceN) < 5.0);
+        TireForceModel.Result zero = TireForceModel.calculate(70000.0, 1.0,
+                65000.0, 0.8, 0.0, load);
+        assertEquals(0.0, zero.combinedForceN, 0.0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void tireModelRejectsNonFiniteCalibration() {
+        TireForceModel.calculate(Double.NaN, 0.1, 60000.0, 0.1, 1.0, 3000.0);
+    }
+
+    @Test
     public void noContactProducesNoTireForceOrYawMoment() {
         FourWheelSolver.WheelInput[] input = contacts();
         for (FourWheelSolver.WheelInput wheel : input) wheel.inContact = false;

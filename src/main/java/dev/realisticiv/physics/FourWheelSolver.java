@@ -120,21 +120,12 @@ public final class FourWheelSolver {
                 total.totalNormalLoadN = checked(total.totalNormalLoadN + out.normalLoadN,
                         "total normal load");
 
-                double mu = Math.max(0.0, finiteOrZero(in.surfaceGrip));
-                fx = checked(Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN))
-                        * finiteOrZero(in.slipRatio), "longitudinal tire force");
-                fy = checked(-Math.max(0.0, finiteOrZero(c.corneringStiffnessN))
-                        * Math.tan(clamp(finiteOrZero(in.slipAngleRad), -1.35, 1.35)),
-                        "lateral tire force");
-
-                // hypot avoids premature square overflow; an unrepresentable magnitude is rejected.
-                double limit = checked(mu * out.normalLoadN, "friction limit");
-                double magnitude = checked(Math.hypot(fx, fy), "combined tire-force magnitude");
-                if (magnitude > limit && magnitude > EPSILON) {
-                    double scale = limit / magnitude;
-                    fx = checked(fx * scale, "limited longitudinal tire force");
-                    fy = checked(fy * scale, "limited lateral tire force");
-                }
+                TireForceModel.Result tire = TireForceModel.calculate(
+                        c.longitudinalStiffnessN, in.slipRatio,
+                        c.corneringStiffnessN, in.slipAngleRad,
+                        in.surfaceGrip, out.normalLoadN);
+                fx = tire.longitudinalForceN;
+                fy = tire.lateralForceN;
 
                 double steerAngle = finiteOrZero(c.steerAngleRad);
                 double cs = Math.cos(steerAngle);

@@ -455,3 +455,10 @@ This is a strict SI ingestion contract, not an automatic MTS sensor bridge: MTS 
 `FourWheelSuspensionKinematics` now differentiates four measured suspension lengths independently in FL/FR/RL/RR order. Each update validates all four corners and the tick/dt before committing any history, clamps travel to the calibrated compression/droop limits, and calculates damper velocity from the measured timestep. The first sample after initialization or invalidation seeds history with zero velocity; duplicate or older ticks are rejected. Its immutable result can be combined with a `FourWheelContactSample` using `withSuspension(...)`, preserving tire/contact channels while replacing only suspension compression and velocity.
 
 The MTS hook exposes a weak-keyed per-entity tracker API for integrations that can measure body-to-wheel distance along each suspension axis. This is not a claim that stock MTS currently exposes those measurements: collision probe depth, ground-box coordinates, and wheel animation are not accepted as suspension travel. The solver remains shadow-only until a real geometry source and validated force writeback are implemented.
+
+
+### Progressive combined-slip tire forces
+
+The four-wheel solver now routes contact-patch force generation through `TireForceModel`. Longitudinal and lateral force build progressively from the calibrated stiffness at small slip, then smoothly approach the measured/calibrated μ·Fz limit using a brush-style tanh response. Longitudinal and lateral demand share one friction circle, so cornering consumes grip otherwise available for acceleration/braking and vice versa. This removes the abrupt linear-force clipping transition while preserving the explicit SI stiffness and surface-grip inputs.
+
+No surface coefficient is inferred from Minecraft block slipperiness or MTS friction accumulators. The model only becomes representative when a real adapter supplies measured slip and calibrated grip. It remains part of the shadow solver; this commit does not activate force writeback into stock MTS movement.
