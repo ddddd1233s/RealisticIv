@@ -75,6 +75,72 @@ public class PhysicsEngineWheelStepTest {
     }
 
     @Test
+    public void wheelSpinAndRotationArePersistedAcrossPhysicsSteps() {
+        VehicleState state = new VehicleState();
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[0].wheelAngularVelocityRadps = 3.0;
+        input[0].wheelAngularPositionRad = 1.0;
+        config[0].driveTorqueNm = 12.0;
+        config[0].wheelInertiaKgM2 = 2.0;
+
+        PhysicsEngine engine = new PhysicsEngine();
+        engine.stepWithWheels(state, config, input);
+
+        double expectedSpeed = 3.0 + 6.0 * PhysicsEngine.fixedStepSeconds();
+        double expectedPosition = 1.0
+                + (3.0 + expectedSpeed) * 0.5 * PhysicsEngine.fixedStepSeconds();
+        assertEquals(expectedSpeed, input[0].wheelAngularVelocityRadps, 1.0e-12);
+        assertEquals(expectedPosition, input[0].wheelAngularPositionRad, 1.0e-12);
+
+        engine.stepWithWheels(state, config, input);
+        assertTrue("wheel angle must accumulate over successive ticks",
+                input[0].wheelAngularPositionRad > expectedPosition);
+    }
+
+    @Test
+    public void wheelStateIsNotCommittedWhenChassisStepFails() {
+        VehicleState state = new VehicleState();
+        state.vx = Double.MAX_VALUE;
+        state.vz = Double.MAX_VALUE;
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[0].wheelAngularVelocityRadps = 7.0;
+        input[0].wheelAngularPositionRad = 2.0;
+        config[0].driveTorqueNm = 100.0;
+
+        try {
+            new PhysicsEngine().stepWithWheels(state, config, input);
+            fail("Expected chassis integration overflow");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(7.0, input[0].wheelAngularVelocityRadps, 0.0);
+            assertEquals(2.0, input[0].wheelAngularPositionRad, 0.0);
+        }
+    }
+
+    @Test
+    public void unrepresentableAccumulatedWheelAngleRejectsWholeStep() {
+        VehicleState state = new VehicleState();
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[0].wheelAngularPositionRad = Double.MAX_VALUE;
+        input[0].wheelAngularVelocityRadps = 10.0;
+        config[0].driveTorqueNm = 100.0;
+
+        try {
+            new PhysicsEngine().stepWithWheels(state, config, input);
+            fail("Expected accumulated wheel angle overflow");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(0.0, state.x, 0.0);
+            assertEquals(10.0, input[0].wheelAngularVelocityRadps, 0.0);
+            assertEquals(Double.MAX_VALUE, input[0].wheelAngularPositionRad, 0.0);
+        }
+    }
+
+    @Test
     public void invalidStateIsSanitizedBeforeWheelForceIntegration() {
         VehicleState state = new VehicleState();
         state.vx = Double.NaN;
