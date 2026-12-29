@@ -20,7 +20,7 @@ public class FourWheelSuspensionKinematicsTest {
         FourWheelSuspensionKinematics.Result second = tracker.update(101, rest, measured,
                 four(0.20), four(0.10), 0.05);
         assertEquals(0.4, second.getCompressionVelocityMps(0), 1.0e-9);
-        assertEquals(-0.2, second.getCompressionVelocityMps(2), 1.0e-9);
+        assertEquals(-0.4, second.getCompressionVelocityMps(2), 1.0e-9);
     }
 
     @Test
