@@ -391,3 +391,12 @@ The solver now includes `PowertrainTorqueDistributor`. It evaluates an explicitl
 Curve points must be finite, non-negative and strictly increasing in RPM. Gear ratios and efficiency are explicit inputs; reverse direction is supplied separately so a gear index is never guessed to be a sign. Neutral, stopped engines, zero throttle, disconnected drivetrains and engines with no driven corners produce no wheel torque. Overflow is rejected rather than publishing partial wheel values.
 
 **Integration boundary:** this is a tested SI powertrain calculation core, not yet an automatic MTS torque source. The current MTS telemetry exposes RPM, throttle, gear and driven-wheel topology, but the native `engineForceValue` has not been proven to be N·m and is deliberately not used as torque. Pack-specific torque curves, validated gear direction/final-drive mapping and drivetrain efficiency still need to be supplied before the MTS hook can safely call this distributor.
+
+
+## MTS runtime powertrain adapter
+
+`MtsPowertrainAdapter` combines the existing read-only MTS engine telemetry and identity-mapped driven-wheel topology into the SI torque distributor. It requires one explicit engine profile per MTS engine, in the same list order. Each profile supplies a torque curve, final-drive ratio, drivetrain efficiency, and the MTS gear values that mean reverse and neutral. The adapter uses live MTS RPM, throttle, current gear, gearbox ratio, engine-running state and actual driven-wheel references; gearbox ratio magnitude is used while direction comes only from the explicit profile mapping.
+
+The adapter fails closed (returns no result) if telemetry is missing/non-finite, the profile count differs from the engine count, or any driven wheel cannot be mapped to one of the four supported corners. It never uses the unverified MTS `engineForceValue` accumulator as torque. Tests cover MTS-shaped FWD/RWD fixtures, reverse, neutral, engine-off, unknown driven wheels and missing telemetry.
+
+**Remaining integration boundary:** the adapter is callable against a live MTS vehicle object, but pack profiles are not yet automatically extracted/registered and the hook does not yet apply its result to the running MTS force pipeline. Real pack-specific torque curves and final-drive/efficiency values must be supplied rather than guessed.
