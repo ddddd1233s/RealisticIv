@@ -115,6 +115,11 @@ public final class PowertrainTorqueDistributor {
             this.engineOutputTorqueNm = outputTorque.clone();
         }
 
+        /** Returns a defensive copy of the wheel and engine torque arrays. */
+        public Result copy() {
+            return new Result(wheelDriveTorqueNm, engineCrankTorqueNm, engineOutputTorqueNm);
+        }
+
         /** Applies all four outputs only after the complete result has been validated. */
         public void applyTo(FourWheelSolver.WheelConfig[] wheels) {
             if (wheels == null || wheels.length != 4) {

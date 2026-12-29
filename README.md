@@ -400,3 +400,11 @@ Curve points must be finite, non-negative and strictly increasing in RPM. Gear r
 The adapter fails closed (returns no result) if telemetry is missing/non-finite, the profile count differs from the engine count, or any driven wheel cannot be mapped to one of the four supported corners. It never uses the unverified MTS `engineForceValue` accumulator as torque. Tests cover MTS-shaped FWD/RWD fixtures, reverse, neutral, engine-off, unknown driven wheels and missing telemetry.
 
 **Remaining integration boundary:** the adapter is callable against a live MTS vehicle object, but pack profiles are not yet automatically extracted/registered and the hook does not yet apply its result to the running MTS force pipeline. Real pack-specific torque curves and final-drive/efficiency values must be supplied rather than guessed.
+
+## Per-vehicle live MTS powertrain runtime bridge
+
+MtsPowertrainRuntime now stores explicit engine profiles and the latest calculated SI wheel-torque result per live vehicle using weak keys. MtsPhysicsHook.registerPowertrainProfiles() and unregisterPowertrainProfiles() provide the vehicle-facing registration API. During each server-side afterMtsForces() boundary, the hook recalculates from current MTS RPM, throttle, gear and identity-mapped driven wheels, then exposes a detached FL, FR, RL, RR result through getLatestPowertrainResult().
+
+Profiles are copied on registration. Missing or invalid telemetry clears the previous result; unregistering removes both configuration and output. A failed current-tick sample clears only the result and retains the profile for the next valid tick. Result arrays are defensively copied.
+
+Safety boundary: this stage connects live MTS telemetry to per-vehicle SI wheel-torque calculation, but it does not yet assign torque to FourWheelSolver.WheelConfig, advance PhysicsEngine, or write forces/velocity to the MTS entity. Pack-specific profiles remain explicit inputs; no universal torque curve, final-drive ratio or efficiency is fabricated. Stock MTS physics continues unchanged.

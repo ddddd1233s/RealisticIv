@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.VehicleState;
+import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
@@ -253,6 +254,7 @@ public final class MtsPhysicsHook {
         FORCE_OUTPUT.remove(vehicle);
         ENGINE_TELEMETRY.remove(vehicle);
         DRIVETRAIN_LAYOUT.remove(vehicle);
+        MtsPowertrainRuntime.clearSample(vehicle);
         invalidateTerrainTelemetry(vehicle);
     }
 
@@ -286,6 +288,7 @@ public final class MtsPhysicsHook {
         if (vehicle.world == null || vehicle.world.isRemote) {
             FORCE_OUTPUT.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
+            MtsPowertrainRuntime.clearSample(vehicle);
             return;
         }
         try {
@@ -299,6 +302,8 @@ public final class MtsPhysicsHook {
             MtsDrivetrainLayoutReader.Snapshot drivetrainLayout =
                     MtsDrivetrainLayoutReader.read(vehicle);
             publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
+            // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
+            MtsPowertrainRuntime.update(vehicle);
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
@@ -306,6 +311,7 @@ public final class MtsPhysicsHook {
             FORCE_OUTPUT.remove(vehicle);
             ENGINE_TELEMETRY.remove(vehicle);
             DRIVETRAIN_LAYOUT.remove(vehicle);
+            MtsPowertrainRuntime.clearSample(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
             LOGGER.warn("MTS post-force capture failed; stale post-force telemetry was cleared.", error);
         }
@@ -372,6 +378,21 @@ public final class MtsPhysicsHook {
 
     public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {
         return FORCE_OUTPUT.get(vehicle);
+    }
+
+    /** Registers explicit pack-specific SI engine profiles for this live vehicle. */
+    public static void registerPowertrainProfiles(Entity vehicle, MtsPowertrainAdapter.EngineProfile[] profiles) {
+        MtsPowertrainRuntime.register(vehicle, profiles);
+    }
+
+    /** Removes this vehicle's pack profile and cached torque output. */
+    public static void unregisterPowertrainProfiles(Entity vehicle) {
+        MtsPowertrainRuntime.unregister(vehicle);
+    }
+
+    /** Latest SI wheel torque in FL, FR, RL, RR order; null means unavailable. */
+    public static PowertrainTorqueDistributor.Result getLatestPowertrainResult(Entity vehicle) {
+        return MtsPowertrainRuntime.getLatest(vehicle);
     }
 
     /** Latest powered-vehicle engine/gearbox telemetry; all values remain MTS-native. */
