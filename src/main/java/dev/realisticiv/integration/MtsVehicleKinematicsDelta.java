@@ -13,17 +13,31 @@ public final class MtsVehicleKinematicsDelta {
 
     private MtsVehicleKinematicsDelta(MtsVehicleKinematicsReader.Snapshot before,
                                       MtsVehicleKinematicsReader.Snapshot after) {
-        motionX = after.motionX - before.motionX;
-        motionY = after.motionY - before.motionY;
-        motionZ = after.motionZ - before.motionZ;
-        axialVelocity = after.axialVelocity - before.axialVelocity;
-        groundVelocity = after.groundVelocity - before.groundVelocity;
-        rotationAngleX = after.rotationAngleX - before.rotationAngleX;
-        rotationAngleY = after.rotationAngleY - before.rotationAngleY;
-        rotationAngleZ = after.rotationAngleZ - before.rotationAngleZ;
-        orientationAngleX = after.orientationAngleX - before.orientationAngleX;
-        orientationAngleY = after.orientationAngleY - before.orientationAngleY;
-        orientationAngleZ = after.orientationAngleZ - before.orientationAngleZ;
+        motionX = difference(before.motionX, after.motionX);
+        motionY = difference(before.motionY, after.motionY);
+        motionZ = difference(before.motionZ, after.motionZ);
+        axialVelocity = difference(before.axialVelocity, after.axialVelocity);
+        groundVelocity = difference(before.groundVelocity, after.groundVelocity);
+        rotationAngleX = difference(before.rotationAngleX, after.rotationAngleX);
+        rotationAngleY = difference(before.rotationAngleY, after.rotationAngleY);
+        rotationAngleZ = difference(before.rotationAngleZ, after.rotationAngleZ);
+        orientationAngleX = difference(before.orientationAngleX, after.orientationAngleX);
+        orientationAngleY = difference(before.orientationAngleY, after.orientationAngleY);
+        orientationAngleZ = difference(before.orientationAngleZ, after.orientationAngleZ);
+    }
+
+    /**
+     * Returns an unavailable delta (NaN) when either sample is unavailable or
+     * subtraction is not representable as a finite double.
+     */
+    private static double difference(double before, double after) {
+        if (!finite(before) || !finite(after)) return Double.NaN;
+        double result = after - before;
+        return finite(result) ? result : Double.NaN;
+    }
+
+    private static boolean finite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
     }
 
     public static MtsVehicleKinematicsDelta between(
