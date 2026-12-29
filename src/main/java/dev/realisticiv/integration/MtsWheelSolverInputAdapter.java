@@ -1,6 +1,7 @@
 package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.WheelRotationState;
 
 /**
  * Conservative bridge from MTS 24.0.0 wheel telemetry to SI solver DTOs.
@@ -23,19 +24,33 @@ public final class MtsWheelSolverInputAdapter {
         public final FourWheelSolver.WheelInput[] inputs;
         /** Diagnostic MTS animation-derived tread speed, not physical wheel spin. */
         public final double[] wheelCircumferentialSpeedMps;
+        private final WheelRotationState persistentRotation;
+
+        /** Saves completed solver wheel state for the next MTS update sample. */
+        public void commitRotationState() {
+            if (persistentRotation != null) persistentRotation.captureFrom(inputs);
+        }
 
         private AdaptedWheels(FourWheelSolver.WheelConfig[] configs,
                               FourWheelSolver.WheelInput[] inputs,
-                              double[] wheelCircumferentialSpeedMps) {
+                              double[] wheelCircumferentialSpeedMps,
+                              WheelRotationState persistentRotation) {
             this.configs = configs;
             this.inputs = inputs;
             this.wheelCircumferentialSpeedMps = wheelCircumferentialSpeedMps;
+            this.persistentRotation = persistentRotation;
         }
     }
 
     private MtsWheelSolverInputAdapter() { }
 
     public static AdaptedWheels adapt(MtsWheelContactReader.CornerContact[] corners) {
+        return adapt(corners, null);
+    }
+
+    /** Adapts a fresh MTS sample while restoring independent physical wheel rotation. */
+    public static AdaptedWheels adapt(MtsWheelContactReader.CornerContact[] corners,
+                                      WheelRotationState persistentRotation) {
         if (corners == null || corners.length != 4) {
             throw new IllegalArgumentException("Exactly four MTS corner slots are required");
         }
@@ -55,7 +70,7 @@ public final class MtsWheelSolverInputAdapter {
             config.wheelRadiusM = finitePositive(radius) ? radius : config.wheelRadiusM;
             input.inContact = hasContact;
 
-            // Deliberately neutral: never seed physical wheel spin from MTS animation.
+            // MTS animation remains diagnostic only; physical spin is restored below.
             input.wheelAngularVelocityRadps = 0.0;
             double treadSpeed = hasContact && finite(animationOmega)
                     ? radius * animationOmega : Double.NaN;
@@ -72,7 +87,8 @@ public final class MtsWheelSolverInputAdapter {
             configs[i] = config;
             inputs[i] = input;
         }
-        return new AdaptedWheels(configs, inputs, circumferentialSpeeds);
+        if (persistentRotation != null) persistentRotation.applyTo(inputs);
+        return new AdaptedWheels(configs, inputs, circumferentialSpeeds, persistentRotation);
     }
 
     private static boolean finitePositive(double value) {
