@@ -438,7 +438,11 @@ public final class MtsPhysicsHook {
             MtsGroundContactReader.CornerContact[] ground,
             MtsTerrainContactAdapter.Snapshot terrain, long tick) {
         MtsSuspensionTravelSensor.Calibration calibration = SUSPENSION_CALIBRATIONS.get(vehicle);
-        if (calibration == null) { SUSPENSION_TELEMETRY.remove(vehicle); return; }
+        if (calibration == null) {
+            SUSPENSION_TELEMETRY.remove(vehicle);
+            clearMeasuredSuspension(vehicle);
+            return;
+        }
         FourWheelSuspensionKinematics tracker;
         synchronized (SUSPENSION_KINEMATICS) {
             tracker = SUSPENSION_KINEMATICS.get(vehicle);
@@ -453,11 +457,40 @@ public final class MtsPhysicsHook {
                             geometry.originX, geometry.originY, geometry.originZ, ground, terrain);
             FourWheelSuspensionKinematics.Result result =
                     MtsSuspensionTravelSensor.update(tracker, tick, calibration, measurements, 0.05);
-            if (result == null) SUSPENSION_TELEMETRY.remove(vehicle);
-            else SUSPENSION_TELEMETRY.put(vehicle, new MtsSuspensionTravelSnapshot(measurements, result));
+            if (result == null) {
+                SUSPENSION_TELEMETRY.remove(vehicle);
+                clearMeasuredSuspension(vehicle);
+            } else {
+                SUSPENSION_TELEMETRY.put(vehicle, new MtsSuspensionTravelSnapshot(measurements, result));
+                applyMeasuredSuspension(vehicle, result);
+            }
         } catch (RuntimeException invalid) {
             tracker.invalidate();
             SUSPENSION_TELEMETRY.remove(vehicle);
+            clearMeasuredSuspension(vehicle);
+        }
+    }
+
+    private static void applyMeasuredSuspension(Entity vehicle, FourWheelSuspensionKinematics.Result result) {
+        MtsWheelSolverInputAdapter.AdaptedWheels wheels = SOLVER_WHEELS.get(vehicle);
+        if (wheels == null || wheels.inputs == null || wheels.inputs.length != 4) return;
+        for (int i=0;i<4;i++) {
+            FourWheelSolver.WheelInput input = wheels.inputs[i];
+            input.compressionM = result.getCompressionM(i);
+            input.compressionVelocityMps = result.getCompressionVelocityMps(i);
+            input.hasMeasuredSuspensionState = true;
+        }
+    }
+
+    private static void clearMeasuredSuspension(Entity vehicle) {
+        MtsWheelSolverInputAdapter.AdaptedWheels wheels = SOLVER_WHEELS.get(vehicle);
+        if (wheels == null || wheels.inputs == null || wheels.inputs.length != 4) return;
+        for (FourWheelSolver.WheelInput input : wheels.inputs) {
+            if (input != null) {
+                input.compressionM = 0.0;
+                input.compressionVelocityMps = 0.0;
+                input.hasMeasuredSuspensionState = false;
+            }
         }
     }
 
