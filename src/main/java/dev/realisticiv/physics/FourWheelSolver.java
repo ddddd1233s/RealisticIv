@@ -73,6 +73,9 @@ public final class FourWheelSolver {
         public double forceXNewtons;
         public double forceYNewtons;
         public double yawMomentNm;
+        /** Body-axis moments from vertical suspension reactions; x=roll, y=pitch. */
+        public double rollMomentNm;
+        public double pitchMomentNm;
         public double totalNormalLoadN;
         public AxleResult() {
             for (int i = 0; i < wheels.length; i++) wheels[i] = new WheelResult();
@@ -136,6 +139,10 @@ public final class FourWheelSolver {
                         "wheel normal load"));
                 total.totalNormalLoadN = checked(total.totalNormalLoadN + out.normalLoadN,
                         "total normal load");
+                total.rollMomentNm = checked(total.rollMomentNm
+                        + finiteOrZero(c.yM) * out.suspensionForceN, "suspension roll moment");
+                total.pitchMomentNm = checked(total.pitchMomentNm
+                        - finiteOrZero(c.xM) * out.suspensionForceN, "suspension pitch moment");
 
                 TireForceModel.Result tire = TireForceModel.calculate(
                         Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN)),

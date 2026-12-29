@@ -279,19 +279,19 @@ public class FourWheelSolverTest {
     }
 
     @Test
-    public void rejectsOverflowingCombinedTireForceMagnitude() {
+    public void extremeFiniteTireStiffnessRemainsBoundedByProgressiveGripLimit() {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
         config[0].longitudinalStiffnessN = Double.MAX_VALUE;
         config[0].corneringStiffnessN = Double.MAX_VALUE;
         input[0].slipRatio = 1.0;
         input[0].slipAngleRad = 0.5;
-        try {
-            FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
-            fail("Expected an unrepresentable combined force magnitude to be rejected");
-        } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("combined tire-force magnitude"));
-        }
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        double force = Math.hypot(result.wheels[0].longitudinalForceN,
+                result.wheels[0].lateralForceN);
+        assertTrue(Double.isFinite(force));
+        assertTrue(force <= result.wheels[0].normalLoadN + 1.0e-8);
     }
 
     @Test

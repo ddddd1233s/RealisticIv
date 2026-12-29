@@ -469,3 +469,10 @@ No surface coefficient is inferred from Minecraft block slipperiness or MTS fric
 `WheelLoadTransfer` calculates calibrated FL/FR/RL/RR normal loads from the wheel rectangle, center-of-gravity position and height, and explicit longitudinal/lateral acceleration in SI units. Acceleration transfers load rearward, braking transfers it forward, and cornering transfers it to the outside wheels. The four-wheel solver uses these corner loads before calculating each tire's friction limit, so reduced wheel load also reduces available tire force and sufficiently high transfer can lift a wheel.
 
 The acceleration and CG values must come from a calibrated adapter; they are not guessed from MTS-native telemetry. The legacy solver overload remains compatible and retains equal static loads. This is solver-side functionality only, not live MTS force writeback.
+
+
+## Sprung-body roll and pitch response
+
+`FourWheelSolver` now reports roll and pitch moments from the four individual vertical suspension reactions. `ChassisAttitudeModel` integrates those moments into sprung-body roll/pitch angles and angular rates using calibrated roll/pitch inertia and damping, with configurable angular travel limits. Unequal left/right compression creates body roll; unequal front/rear compression creates pitch. Symmetric compression produces no artificial attitude moment.
+
+This is a calibrated attitude dynamics stage, not a full multibody suspension geometry solver. It requires valid wheel positions and suspension travel in SI units; the model does not infer suspension motion from MTS wheel animation. The attitude state is a standalone per-vehicle component for a future runtime bridge.
