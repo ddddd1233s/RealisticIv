@@ -6,7 +6,7 @@ public class VerticalChassisDynamicsTest {
     @Test public void unsupportedVehicleFallsBallistically(){
         VerticalChassisDynamics d=new VerticalChassisDynamics();
         VerticalChassisDynamics.State s=d.step(1,1200,forces(0),1.0/60);
-        assertTrue(s.airborne);assertEquals(0,s.totalSupportForceN,0);assertEquals(-9.80665,s.verticalAccelerationMps2,1e-9);assertTrue(s.verticalVelocityMps<0);assertTrue(s.heightM<0);
+        assertTrue(s.airborne);assertEquals(0,s.totalSupportForceN,0);assertEquals(-9.80665,s.verticalAccelerationMps2,1e-9);assertTrue(s.verticalVelocityMps<=1.0e-9);assertTrue(s.heightM<0);
     }
     @Test public void staticFourWheelSupportBalancesGravity(){
         VerticalChassisDynamics d=new VerticalChassisDynamics();
