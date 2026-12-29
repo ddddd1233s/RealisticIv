@@ -9,7 +9,7 @@ for file in "$signatures" "$bytecode" "$metadata"; do
   if [[ ! -s "$file" ]]; then echo "Missing API report input: $file" >&2; exit 1; fi
 done
 : > "$summary"
-pass() { printf 'PASS %s\\n' "$1" | tee -a "$summary"; }
+pass() { printf 'PASS %s\n' "$1" | tee -a "$summary"; }
 require() {
   local file="$1" needle="$2" description="$3"
   if ! grep -Fq "$needle" "$file"; then
@@ -43,4 +43,4 @@ if [[ -z "$line_forces" || -z "$line_ground" || -z "$line_move" ]] || (( line_fo
   exit 1
 fi
 pass "update() order: getForcesAndMotions -> performGroundOperations -> moveVehicle"
-printf 'MTS 25.0.0 / Minecraft 1.12.2 reflective API contract passed.\\n' | tee -a "$summary"
+printf 'MTS 25.0.0 / Minecraft 1.12.2 reflective API contract passed.\n' | tee -a "$summary"
