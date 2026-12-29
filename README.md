@@ -364,3 +364,12 @@ The adapter intentionally preserves mass, engine torque, gear/final-drive ratios
 The server-side pre-force hook now assembles a per-entity `VehicleState` from the current MTS update when both signed linear velocity and the basis-derived angular-velocity sample are valid. World X/Z position comes from the Minecraft entity position, velocity is converted by the verified 20-TPS MTS motion adapter, heading is mapped from the MTS +Z-forward basis, and planar yaw rate uses the estimated world-up angular component. The hook clears this cached state whenever the required current-tick sample is invalid, and exposes only a detached copy so an external consumer cannot mutate the cache.
 
 This is the first per-vehicle runtime state hydration path at the live MTS update boundary. It intentionally does **not** call `PhysicsEngine.stepWithWheels`, invent throttle/gear/engine torque/brake/grip/suspension values, or write velocity/position back to the entity. Those inputs and the authoritative movement/network commit still need validated adapters before stock ground operations can safely be replaced. The `VehicleState` physical-parameter defaults are placeholders until a pack-aware configuration source is implemented.
+
+
+## MTS 24.0.0 engine and gearbox telemetry bridge
+
+`MtsEngineTelemetryReader` now reads the powered-vehicle engine list after the MTS force-update boundary. It captures per-engine RPM, running state, current gear, current gear ratio, configured forward/reverse gear counts, propeller gearbox ratio, and the engine's internal force accumulator. Vehicle throttle and aggregate engine-on/running flags are captured separately. Optional/missing per-engine values remain explicitly invalid rather than being replaced with invented defaults.
+
+`MtsPhysicsHook.afterMtsForces()` publishes this snapshot for the current server update and clears it on a failed read. Consumers can access it through `getLatestEngineTelemetry()`. Multiple engines preserve MTS list order.
+
+**Important unit boundary:** these are MTS telemetry values. The internal `engineForceValue` is exposed only as `engineForceValueNative`; it is not treated as N·m or newtons. RPM and gear ratio alone do not determine engine torque. The reader does not write `VehicleState.engineTorqueNm`, choose a drive axle, or assign wheel drive torque. Those require pack-defined torque curves, engine/drivetrain configuration, and a validated mapping from the MTS gear/wheel linkage to solver wheel indices.

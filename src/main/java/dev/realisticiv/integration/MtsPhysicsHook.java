@@ -73,6 +73,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsForceOutputReader.Snapshot> FORCE_OUTPUT =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsForceOutputReader.Snapshot>());
+    private static final Map<Entity, MtsEngineTelemetryReader.Snapshot> ENGINE_TELEMETRY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsEngineTelemetryReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
 
@@ -245,6 +248,7 @@ public final class MtsPhysicsHook {
         POST_FORCE_KINEMATICS.remove(vehicle);
         POST_GROUND.remove(vehicle);
         FORCE_OUTPUT.remove(vehicle);
+        ENGINE_TELEMETRY.remove(vehicle);
         invalidateTerrainTelemetry(vehicle);
     }
 
@@ -283,11 +287,17 @@ public final class MtsPhysicsHook {
         try {
             MtsForceOutputReader.Snapshot output = MtsForceOutputReader.read(vehicle);
             publishOrClear(FORCE_OUTPUT, vehicle, output);
+            // Engine telemetry is sampled after MTS has updated its engine/force
+            // accumulators. Native force values remain diagnostics, never SI torque.
+            MtsEngineTelemetryReader.Snapshot engineTelemetry =
+                    MtsEngineTelemetryReader.read(vehicle);
+            publishOrClear(ENGINE_TELEMETRY, vehicle, engineTelemetry);
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
         } catch (ReflectiveOperationException | RuntimeException error) {
             FORCE_OUTPUT.remove(vehicle);
+            ENGINE_TELEMETRY.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
             LOGGER.warn("MTS post-force capture failed; stale post-force telemetry was cleared.", error);
         }
@@ -354,6 +364,11 @@ public final class MtsPhysicsHook {
 
     public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {
         return FORCE_OUTPUT.get(vehicle);
+    }
+
+    /** Latest powered-vehicle engine/gearbox telemetry; all values remain MTS-native. */
+    public static MtsEngineTelemetryReader.Snapshot getLatestEngineTelemetry(Entity vehicle) {
+        return ENGINE_TELEMETRY.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
