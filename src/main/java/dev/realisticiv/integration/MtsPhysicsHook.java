@@ -129,7 +129,7 @@ public final class MtsPhysicsHook {
             FourWheelVehicleProfile registeredProfile = VEHICLE_PROFILES.get(vehicle);
             if (registeredProfile != null) {
                 MtsWheelSolverInputAdapter.AdaptedWheels adapted = SOLVER_WHEELS.get(vehicle);
-                registeredProfile.applyTo(new VehicleState(), adapted.configs);
+                registeredProfile.applyWheelCalibrationTo(adapted.configs);
             }
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
@@ -451,7 +451,8 @@ public final class MtsPhysicsHook {
             FourWheelSolver.WheelInput[] inputs) {
         if (vehicle == null || vehicle.world == null || vehicle.world.isRemote) return false;
         try {
-            MtsFourWheelSolverRuntime.submitSample(vehicle, tick, state, configs, inputs);
+            MtsFourWheelSolverRuntime.submitSample(vehicle, tick, state, configs, inputs,
+                    VEHICLE_PROFILES.get(vehicle));
             return true;
         } catch (RuntimeException invalidSample) {
             MtsFourWheelSolverRuntime.clear(vehicle);

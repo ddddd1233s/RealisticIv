@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.PhysicsEngine;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
@@ -78,6 +79,14 @@ public final class MtsFourWheelSolverRuntime {
     public static void submitSample(Object vehicle, long tick, VehicleState state,
                                     FourWheelSolver.WheelConfig[] configs,
                                     FourWheelSolver.WheelInput[] inputs) {
+        submitSample(vehicle, tick, state, configs, inputs, null);
+    }
+
+    /** Applies an optional immutable vehicle profile to detached sample copies. */
+    public static void submitSample(Object vehicle, long tick, VehicleState state,
+                                    FourWheelSolver.WheelConfig[] configs,
+                                    FourWheelSolver.WheelInput[] inputs,
+                                    FourWheelVehicleProfile profile) {
         if (vehicle == null || state == null || configs == null || inputs == null
                 || configs.length != 4 || inputs.length != 4) {
             throw new IllegalArgumentException("Vehicle, state and exactly four wheel DTOs are required");
@@ -85,6 +94,7 @@ public final class MtsFourWheelSolverRuntime {
         VehicleState stateCopy = copyState(state);
         FourWheelSolver.WheelConfig[] configCopies = copyConfigs(configs);
         FourWheelSolver.WheelInput[] inputCopies = copyInputs(inputs);
+        if (profile != null) profile.applyTo(stateCopy, configCopies);
         synchronized (VEHICLES) {
             Entry entry = VEHICLES.get(vehicle);
             if (entry == null) {

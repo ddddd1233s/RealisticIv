@@ -436,3 +436,8 @@ After a successful tick-bound shadow solver transaction, its four physical wheel
 External pack integrations can register a `FourWheelVehicleProfile` for an MTS entity through `MtsPhysicsHook.registerVehiclePhysicsProfile(entity, profile)`. A profile requires a positive sprung mass and yaw inertia plus exactly four fully validated wheel calibrations in FL/FR/RL/RR order: axle position, spring/damper rates, compression/droop limits, tire stiffness, wheel radius and wheel rotational inertia. Profiles are immutable and stored in a weak-keyed entity registry. The pre-force adapter applies their static chassis and wheel constants while preserving live steering and drivetrain/brake torque inputs. Passing null to the registration method or calling `clearVehiclePhysicsProfile` removes the calibration.
 
 No values are guessed from MTS friction accumulators or animation speed. A profile alone does not make the sample force-ready: measured suspension travel, tire slip and calibrated surface grip are still required before a complete SI sample can be submitted to the shadow solver. The original MTS movement remains active.
+
+
+### Profile application at solver submission
+
+The registered vehicle profile is applied to detached chassis and wheel-config copies at the exact SI sample submission boundary. Calibrated sprung mass and yaw inertia therefore reach the solver transaction itself, not only a telemetry-side preview. The original runtime overload remains compatible for callers without a profile. Caller-owned DTOs are never mutated.

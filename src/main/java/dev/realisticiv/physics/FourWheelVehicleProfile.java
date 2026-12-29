@@ -39,14 +39,29 @@ public final class FourWheelVehicleProfile {
      * Dynamic steering and drivetrain/brake torques remain owned by live adapters.
      */
     public void applyTo(VehicleState state, FourWheelSolver.WheelConfig[] target) {
-        if (state == null || target == null || target.length != 4) {
-            throw new IllegalArgumentException("Vehicle state and exactly four target wheels are required");
+        if (state == null) throw new IllegalArgumentException("Vehicle state is required");
+        validateTargets(target);
+        state.massKg = sprungMassKg;
+        state.yawInertia = yawInertiaKgM2;
+        copyWheelCalibration(target);
+    }
+
+    /** Applies wheel constants without touching chassis state or live dynamic inputs. */
+    public void applyWheelCalibrationTo(FourWheelSolver.WheelConfig[] target) {
+        validateTargets(target);
+        copyWheelCalibration(target);
+    }
+
+    private static void validateTargets(FourWheelSolver.WheelConfig[] target) {
+        if (target == null || target.length != 4) {
+            throw new IllegalArgumentException("Exactly four target wheel configs are required");
         }
         for (int i = 0; i < 4; i++) {
             if (target[i] == null) throw new IllegalArgumentException("Target wheel config cannot be null");
         }
-        state.massKg = sprungMassKg;
-        state.yawInertia = yawInertiaKgM2;
+    }
+
+    private void copyWheelCalibration(FourWheelSolver.WheelConfig[] target) {
         for (int i = 0; i < 4; i++) {
             FourWheelSolver.WheelConfig from = wheels[i];
             FourWheelSolver.WheelConfig to = target[i];

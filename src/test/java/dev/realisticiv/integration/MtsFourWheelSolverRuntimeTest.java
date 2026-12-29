@@ -1,6 +1,7 @@
 package dev.realisticiv.integration;
 
 import dev.realisticiv.physics.FourWheelSolver;
+import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
 import org.junit.Test;
@@ -49,6 +50,33 @@ public class MtsFourWheelSolverRuntimeTest {
         MtsFourWheelSolverRuntime.Result detached = MtsFourWheelSolverRuntime.getLatest(vehicle);
         assertNotEquals(99999, detached.predictedState.vx, 0.0);
         assertTrue(detached.axle.wheels[0].normalLoadN >= 0.0);
+    }
+
+    @Test
+    public void vehicleProfileIsAppliedToTheActualSolverTransaction() {
+        Object vehicle = vehicle();
+        FourWheelSolver.WheelConfig[] calibrated = configs();
+        for (FourWheelSolver.WheelConfig config : calibrated) {
+            config.springRateNpm = 42000.0;
+            config.wheelRadiusM = 0.29;
+            config.wheelInertiaKgM2 = 1.35;
+        }
+        FourWheelVehicleProfile profile =
+                new FourWheelVehicleProfile(1450.0, 2450.0, calibrated);
+        VehicleState submitted = new VehicleState();
+        submitted.massKg = 500.0;
+        submitted.yawInertia = 500.0;
+        FourWheelSolver.WheelConfig[] liveConfigs = configs();
+        MtsFourWheelSolverRuntime.submitSample(
+                vehicle, 43, submitted, liveConfigs, inputs(), profile);
+        assertEquals(500.0, submitted.massKg, 0.0);
+        assertEquals(35000.0, liveConfigs[0].springRateNpm, 0.0);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 43, null));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertNotNull(result);
+        assertEquals(1450.0, result.predictedState.massKg, 0.0);
+        assertEquals(2450.0, result.predictedState.yawInertia, 0.0);
+        assertTrue(result.axle.totalNormalLoadN > 1450.0 * 9.80665 * 0.99);
     }
 
     @Test
