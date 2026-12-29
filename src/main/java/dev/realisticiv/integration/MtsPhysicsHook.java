@@ -313,8 +313,20 @@ public final class MtsPhysicsHook {
             MtsPowertrainRuntime.update(vehicle);
             // Shadow-run only when an external adapter has supplied a complete,
             // calibrated SI wheel sample for this exact server world tick.
-            MtsFourWheelSolverRuntime.step(vehicle, vehicle.world.getTotalWorldTime(),
+            boolean solverStepCompleted = MtsFourWheelSolverRuntime.step(
+                    vehicle, vehicle.world.getTotalWorldTime(),
                     MtsPowertrainRuntime.getLatest(vehicle));
+            if (solverStepCompleted) {
+                MtsFourWheelSolverRuntime.Result solverResult =
+                        MtsFourWheelSolverRuntime.getLatest(vehicle);
+                if (solverResult != null) {
+                    // Carry physical solver spin into the next MTS telemetry adaptation.
+                    // This updates only RealisticIV's per-vehicle wheel state, not MTS motion.
+                    getOrCreateWheelRotationState(vehicle).captureFrom(
+                            solverResult.wheelAngularVelocityRadps,
+                            solverResult.wheelAngularPositionRad);
+                }
+            }
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
             if (solverWheels != null) {
                 MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
@@ -328,7 +340,6 @@ public final class MtsPhysicsHook {
             DRIVETRAIN_LAYOUT.remove(vehicle);
             MtsFourWheelSolverRuntime.clear(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
-            MtsFourWheelSolverRuntime.clear(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
             if (solverWheels != null) {
                 MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);

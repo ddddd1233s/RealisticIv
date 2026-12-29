@@ -42,6 +42,28 @@ public final class WheelRotationState {
         System.arraycopy(nextPosition, 0, angularPositionRad, 0, 4);
     }
 
+    /**
+     * Captures a solver result snapshot atomically without requiring mutable
+     * WheelInput DTOs to be retained by the MTS integration layer.
+     */
+    public synchronized void captureFrom(double[] speedsRadps, double[] positionsRad) {
+        if (speedsRadps == null || positionsRad == null
+                || speedsRadps.length != 4 || positionsRad.length != 4) {
+            throw new IllegalArgumentException("Exactly four wheel speeds and positions are required");
+        }
+        double[] nextVelocity = new double[4];
+        double[] nextPosition = new double[4];
+        for (int i = 0; i < 4; i++) {
+            if (!Double.isFinite(speedsRadps[i]) || !Double.isFinite(positionsRad[i])) {
+                throw new IllegalArgumentException("Solved wheel rotation must be finite");
+            }
+            nextVelocity[i] = speedsRadps[i];
+            nextPosition[i] = positionsRad[i];
+        }
+        System.arraycopy(nextVelocity, 0, angularVelocityRadps, 0, 4);
+        System.arraycopy(nextPosition, 0, angularPositionRad, 0, 4);
+    }
+
     public synchronized double getAngularVelocityRadps(int corner) {
         checkCorner(corner);
         return angularVelocityRadps[corner];

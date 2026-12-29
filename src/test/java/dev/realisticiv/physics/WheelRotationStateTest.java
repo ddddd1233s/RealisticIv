@@ -53,6 +53,29 @@ public class WheelRotationStateTest {
     }
 
     @Test
+    public void capturesDetachedSolverResultArraysAtomically() {
+        WheelRotationState state = new WheelRotationState();
+        double[] speeds = {3.0, 4.0, 5.0, 6.0};
+        double[] positions = {30.0, 40.0, 50.0, 60.0};
+        state.captureFrom(speeds, positions);
+        speeds[0] = 999.0;
+        positions[3] = 999.0;
+        assertEquals(3.0, state.getAngularVelocityRadps(0), 0.0);
+        assertEquals(60.0, state.getAngularPositionRad(3), 0.0);
+
+        double[] invalidSpeeds = {7.0, 8.0, Double.NaN, 10.0};
+        try {
+            state.captureFrom(invalidSpeeds, positions);
+            fail("Expected invalid wheel snapshot rejection");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(3.0, state.getAngularVelocityRadps(0), 0.0);
+            assertEquals(6.0, state.getAngularVelocityRadps(3), 0.0);
+            assertEquals(30.0, state.getAngularPositionRad(0), 0.0);
+            assertEquals(60.0, state.getAngularPositionRad(3), 0.0);
+        }
+    }
+
+    @Test
     public void resetClearsOnlyThisVehiclesFourWheelState() {
         WheelRotationState first = new WheelRotationState();
         WheelRotationState second = new WheelRotationState();
