@@ -427,6 +427,10 @@ public final class MtsPhysicsHook {
             MtsVehicleKinematicsReader.Snapshot snapshot =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_GROUND, vehicle, snapshot);
+            // MTS 25.0.0 has already completed braking/skid/steering here. Apply
+            // our planar solver output only after stock operations, immediately
+            // before moveVehicle(); failed readiness/writeback leaves MTS intact.
+            MtsGroundOperationDispatcher.applyAfterStock(vehicle);
         } catch (ReflectiveOperationException | RuntimeException error) {
             POST_GROUND.remove(vehicle);
             LOGGER.warn("MTS post-ground telemetry capture failed; stale post-ground telemetry was cleared.", error);

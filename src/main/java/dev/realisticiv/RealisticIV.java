@@ -17,7 +17,12 @@ public final class RealisticIV {
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         if (MtsTransformerStatus.isInstalled()) {
-            LOGGER.info("RealisticIV 0.2.0 initialized; MTS pre-force contact hook is active.");
+            // MTS RotationMatrix stores yaw in degrees. The replacement is
+            // fail-closed: it writes only when a fully calibrated current-tick
+            // four-wheel result exists; otherwise stock MTS motion is retained.
+            dev.realisticiv.integration.MtsPhysicsHook.enableFourWheelGroundReplacement(
+                    180.0 / Math.PI, 0.0);
+            LOGGER.info("RealisticIV 0.2.0 initialized; MTS telemetry and guarded post-ground solver writeback are active.");
         } else {
             LOGGER.warn("RealisticIV initialized without the MTS coremod hook. "
                     + "Original MTS physics remains active.");

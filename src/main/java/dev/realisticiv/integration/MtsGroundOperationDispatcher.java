@@ -5,8 +5,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Fail-safe dispatcher for optional MTS ground-operation replacement.
- * No override is registered by default, so stock MTS behavior always runs.
+ * Fail-safe dispatcher for the post-stock MTS ground-operation writeback.
+ * Stock braking/skid/steering always runs first; writeback is attempted only when
+ * the calibrated four-wheel solver reports a complete current-tick result.
  */
 public final class MtsGroundOperationDispatcher {
     private static final Logger LOGGER = LogManager.getLogger("realisticiv/ground-override");
@@ -41,6 +42,27 @@ public final class MtsGroundOperationDispatcher {
             LOGGER.error("Ground-operation replacement failed; falling back to stock MTS physics.",
                     error);
             return true;
+        }
+    }
+
+    /**
+     * Applies the registered solver result after MTS has completed its own
+     * ground operations. This is deliberately not a replacement of the MTS
+     * call: braking, skid and steering remain available as a safe fallback.
+     *
+     * @return true only when the calibrated solver output was written
+     */
+    public static boolean applyAfterStock(Object candidate) {
+        if (!(candidate instanceof Entity)) return false;
+        Entity vehicle = (Entity) candidate;
+        if (vehicle.world == null || vehicle.world.isRemote) return false;
+        MtsGroundOperationOverride current = override;
+        if (current == null) return false;
+        try {
+            return current.apply(vehicle);
+        } catch (RuntimeException error) {
+            LOGGER.error("Post-ground solver writeback failed; stock MTS movement is retained.", error);
+            return false;
         }
     }
 
