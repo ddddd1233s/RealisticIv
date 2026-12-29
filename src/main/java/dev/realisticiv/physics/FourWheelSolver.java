@@ -121,9 +121,11 @@ public final class FourWheelSolver {
                         "total normal load");
 
                 TireForceModel.Result tire = TireForceModel.calculate(
-                        c.longitudinalStiffnessN, in.slipRatio,
-                        c.corneringStiffnessN, in.slipAngleRad,
-                        in.surfaceGrip, out.normalLoadN);
+                        Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN)),
+                        finiteOrZero(in.slipRatio),
+                        Math.max(0.0, finiteOrZero(c.corneringStiffnessN)),
+                        finiteOrZero(in.slipAngleRad),
+                        Math.max(0.0, finiteOrZero(in.surfaceGrip)), out.normalLoadN);
                 fx = tire.longitudinalForceN;
                 fy = tire.lateralForceN;
 
