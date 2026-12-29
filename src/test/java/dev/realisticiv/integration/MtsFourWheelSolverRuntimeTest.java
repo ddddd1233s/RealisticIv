@@ -209,6 +209,36 @@ public class MtsFourWheelSolverRuntimeTest {
     }
 
     @Test
+    public void calibratedCgLoadTransferUsesMeasuredPerVehicleAcceleration() {
+        Object vehicle = vehicle();
+        FourWheelSolver.WheelConfig[] wheelConfigs = configs();
+        ChassisAttitudeModel.Config attitude = new ChassisAttitudeModel.Config();
+        FourWheelVehicleProfile profile = new FourWheelVehicleProfile(
+                1450.0, 2450.0, wheelConfigs, attitude, 0.0, 0.0, 0.82);
+
+        VehicleState first = new VehicleState();
+        first.massKg = 1450.0;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 100, first,
+                configs(), inputs(), profile);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 100, null));
+        MtsFourWheelSolverRuntime.Result initial = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertNotNull(initial.acceleration);
+        assertFalse(initial.acceleration.valid);
+
+        VehicleState accelerating = new VehicleState();
+        accelerating.massKg = 1450.0;
+        accelerating.vz = 0.10; // +6 m/s^2 longitudinal acceleration over one 60 Hz step.
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 101, accelerating,
+                configs(), inputs(), profile);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 101, null));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        assertTrue(result.acceleration.valid);
+        assertEquals(6.0, result.acceleration.longitudinalMps2, 1.0e-9);
+        assertTrue(result.axle.wheels[2].normalLoadN + result.axle.wheels[3].normalLoadN
+                > result.axle.wheels[0].normalLoadN + result.axle.wheels[1].normalLoadN);
+    }
+
+    @Test
     public void clearRemovesPendingSampleAndPublishedResult() {
         Object vehicle = vehicle();
         MtsFourWheelSolverRuntime.submitSample(vehicle, 13, new VehicleState(), configs(), inputs());

@@ -78,11 +78,22 @@ public final class PhysicsEngine {
      */
     public void stepWithWheels(VehicleState state, FourWheelSolver.WheelConfig[] wheels,
                                FourWheelSolver.WheelInput[] contacts) {
+        stepWithWheelsAndReturn(state, wheels, contacts, null);
+    }
+
+    /**
+     * Wheel solver transaction with optional calibrated CG load transfer.
+     * Returns the exact axle result used to advance the chassis, avoiding a
+     * second solve with potentially different loads or contact inputs.
+     */
+    public FourWheelSolver.AxleResult stepWithWheelsAndReturn(
+            VehicleState state, FourWheelSolver.WheelConfig[] wheels,
+            FourWheelSolver.WheelInput[] contacts, WheelLoadTransfer.Input loadTransfer) {
         requireState(state);
         VehicleState next = copyOf(state);
         next.clampInputs();
         FourWheelSolver.AxleResult tireForces =
-                FourWheelSolver.solve(wheels, contacts, next.massKg, DT);
+                FourWheelSolver.solve(wheels, contacts, next.massKg, DT, loadTransfer);
         // Prepare persistent wheel state before committing either chassis or wheels.
         double[] nextWheelPositions = new double[4];
         for (int i = 0; i < 4; i++) {
@@ -143,6 +154,7 @@ public final class PhysicsEngine {
                     tireForces.wheels[i].wheelAngularVelocityRadps;
             contacts[i].wheelAngularPositionRad = nextWheelPositions[i];
         }
+        return tireForces;
     }
 
     private static void requireState(VehicleState state) {

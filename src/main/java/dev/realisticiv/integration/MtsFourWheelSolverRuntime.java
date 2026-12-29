@@ -11,6 +11,7 @@ import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.VerticalChassisDynamics;
 import dev.realisticiv.physics.ChassisAttitudeModel;
+import dev.realisticiv.physics.WheelLoadTransfer;
 
 /**
  * Per-vehicle shadow execution of the four-wheel solver at the live MTS update
@@ -26,16 +27,19 @@ public final class MtsFourWheelSolverRuntime {
         public final double[] wheelAngularPositionRad;
         public final VerticalChassisDynamics.State vertical;
         public final ChassisAttitudeModel.State attitude;
+        public final ChassisAccelerationEstimator.State acceleration;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
                        FourWheelSolver.WheelInput[] inputs,
                        VerticalChassisDynamics.State vertical,
-                       ChassisAttitudeModel.State attitude) {
+                       ChassisAttitudeModel.State attitude,
+                       ChassisAccelerationEstimator.State acceleration) {
             this.tick = tick;
             this.predictedState = copyState(state);
             this.axle = copyAxle(axle);
             this.vertical = vertical;
             this.attitude = attitude;
+            this.acceleration = acceleration;
             this.wheelAngularVelocityRadps = new double[4];
             this.wheelAngularPositionRad = new double[4];
             for (int i = 0; i < 4; i++) {
@@ -51,7 +55,7 @@ public final class MtsFourWheelSolverRuntime {
                 inputs[i].wheelAngularVelocityRadps = wheelAngularVelocityRadps[i];
                 inputs[i].wheelAngularPositionRad = wheelAngularPositionRad[i];
             }
-            return new Result(tick, predictedState, axle, inputs, vertical, attitude);
+            return new Result(tick, predictedState, axle, inputs, vertical, attitude, acceleration);
         }
     }
 
@@ -61,15 +65,20 @@ public final class MtsFourWheelSolverRuntime {
         final FourWheelSolver.WheelConfig[] configs;
         final FourWheelSolver.WheelInput[] inputs;
         final ChassisAttitudeModel.Config attitudeConfig;
+        final boolean loadTransferCalibrated;
+        final double cgX, cgY, cgHeight;
 
         Sample(long tick, VehicleState state, FourWheelSolver.WheelConfig[] configs,
                FourWheelSolver.WheelInput[] inputs,
-               ChassisAttitudeModel.Config attitudeConfig) {
+               ChassisAttitudeModel.Config attitudeConfig,
+               boolean loadTransferCalibrated, double cgX, double cgY, double cgHeight) {
             this.tick = tick;
             this.state = state;
             this.configs = configs;
             this.inputs = inputs;
             this.attitudeConfig = attitudeConfig.copy();
+            this.loadTransferCalibrated = loadTransferCalibrated;
+            this.cgX = cgX; this.cgY = cgY; this.cgHeight = cgHeight;
         }
     }
 
@@ -78,6 +87,7 @@ public final class MtsFourWheelSolverRuntime {
         Result result;
         VerticalChassisDynamics vertical = new VerticalChassisDynamics();
         ChassisAttitudeModel attitude = new ChassisAttitudeModel();
+        ChassisAccelerationEstimator acceleration = new ChassisAccelerationEstimator();
     }
 
     private static final Map<Object, Entry> VEHICLES =
@@ -129,7 +139,11 @@ public final class MtsFourWheelSolverRuntime {
             }
             ChassisAttitudeModel.Config attitudeConfig = profile == null
                     ? new ChassisAttitudeModel.Config() : profile.copyAttitudeConfig();
-            entry.sample = new Sample(tick, stateCopy, configCopies, inputCopies, attitudeConfig);
+            entry.sample = new Sample(tick, stateCopy, configCopies, inputCopies, attitudeConfig,
+                    profile != null && profile.hasLoadTransferCalibration(),
+                    profile == null ? 0.0 : profile.getCgXMetres(),
+                    profile == null ? 0.0 : profile.getCgYMetres(),
+                    profile == null ? 0.0 : profile.getCgHeightMetres());
             entry.result = null;
         }
     }
@@ -158,11 +172,19 @@ public final class MtsFourWheelSolverRuntime {
             FourWheelSolver.WheelInput[] workingInputs = copyInputs(sample.inputs);
             try {
                 if (powertrain != null) powertrain.applyTo(workingConfigs);
+                ChassisAccelerationEstimator nextAcceleration = entry.acceleration.copy();
+                ChassisAccelerationEstimator.State accelerationState = null;
+                WheelLoadTransfer.Input loadTransfer = null;
+                if (sample.loadTransferCalibrated) {
+                    accelerationState = nextAcceleration.update(tick, sample.state.vx,
+                            sample.state.vz, sample.state.yaw, PhysicsEngine.fixedStepSeconds());
+                    loadTransfer = new WheelLoadTransfer.Input(sample.cgX, sample.cgY,
+                            sample.cgHeight, accelerationState.longitudinalMps2,
+                            accelerationState.lateralMps2);
+                }
                 PhysicsEngine engine = new PhysicsEngine();
-                engine.stepWithWheels(workingState, workingConfigs, workingInputs);
-                FourWheelSolver.AxleResult axle = FourWheelSolver.solve(copyConfigs(workingConfigs),
-                        copyInputs(sample.inputs), workingState.massKg,
-                        PhysicsEngine.fixedStepSeconds());
+                FourWheelSolver.AxleResult axle = engine.stepWithWheelsAndReturn(
+                        workingState, workingConfigs, workingInputs, loadTransfer);
                 VerticalChassisDynamics nextVertical = entry.vertical.copy();
                 ChassisAttitudeModel nextAttitude = entry.attitude.copy();
                 VerticalChassisDynamics.State verticalState = nextVertical.step(tick,
@@ -170,9 +192,10 @@ public final class MtsFourWheelSolverRuntime {
                 ChassisAttitudeModel.State attitudeState = nextAttitude.step(axle,
                         sample.attitudeConfig, PhysicsEngine.fixedStepSeconds());
                 Result result = new Result(tick, workingState, axle, workingInputs,
-                        verticalState, attitudeState);
+                        verticalState, attitudeState, accelerationState);
                 entry.vertical = nextVertical;
                 entry.attitude = nextAttitude;
+                if (sample.loadTransferCalibrated) entry.acceleration = nextAcceleration;
                 entry.result = result;
                 entry.sample = null;
                 return true;

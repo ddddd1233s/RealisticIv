@@ -493,3 +493,8 @@ The shadow four-wheel runtime now keeps independent weak-keyed vertical and roll
 ## Per-vehicle sprung-body attitude calibration
 
 `FourWheelVehicleProfile` optionally carries explicit roll/pitch inertia, damping and angular travel limits alongside mass, yaw inertia and four wheel calibrations. Existing profile constructors remain compatible and use conservative defaults. The profile stores a validated defensive copy, and each solver sample snapshots that calibration before the tick executes, so caller-owned settings cannot affect an in-flight transaction. Different vehicles can therefore use different body roll/pitch response without sharing mutable configuration. Values must be measured or tuned per vehicle; defaults are not claimed to match every pack vehicle.
+
+
+## Per-vehicle CG and dynamic wheel-load transfer
+
+A vehicle profile can now opt into load-transfer calibration by supplying measured CG coordinates (forward/left from the chassis origin) and CG height in metres. The runtime estimates longitudinal and lateral chassis acceleration from consecutive SI velocity samples, projects that acceleration into the current body frame, and passes the resulting transfer input into the same four-wheel solve that advances the chassis. The exact axle result is reused for heave and attitude, eliminating the previous duplicate solve. Acceleration history is per-vehicle, copied before each transaction, and committed only after the complete physics step succeeds. Legacy profiles remain compatible and do not silently enable CG transfer; they retain the prior equal-static-load path. The CG must lie inside the calibrated wheel footprint. This remains shadow output and requires real per-vehicle mass/CG measurements before activation.

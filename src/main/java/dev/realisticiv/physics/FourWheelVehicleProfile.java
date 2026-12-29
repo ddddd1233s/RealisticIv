@@ -12,24 +12,44 @@ public final class FourWheelVehicleProfile {
     private final double yawInertiaKgM2;
     private final FourWheelSolver.WheelConfig[] wheels;
     private final ChassisAttitudeModel.Config attitude;
+    private final boolean loadTransferCalibrated;
+    private final double cgX, cgY, cgHeight;
 
     public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
                                    FourWheelSolver.WheelConfig[] wheelConfigs) {
         this(sprungMassKg, yawInertiaKgM2, wheelConfigs, new ChassisAttitudeModel.Config());
     }
 
-    /** Creates a vehicle profile with explicit sprung-body roll/pitch calibration. */
+    /** Creates a profile with roll/pitch calibration; CG load transfer remains disabled. */
     public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
                                    FourWheelSolver.WheelConfig[] wheelConfigs,
                                    ChassisAttitudeModel.Config attitudeConfig) {
+        this(sprungMassKg, yawInertiaKgM2, wheelConfigs, attitudeConfig,
+                Double.NaN, Double.NaN, Double.NaN);
+    }
+
+    /** Enables dynamic axle/side load transfer using measured SI CG coordinates. */
+    public FourWheelVehicleProfile(double sprungMassKg, double yawInertiaKgM2,
+                                   FourWheelSolver.WheelConfig[] wheelConfigs,
+                                   ChassisAttitudeModel.Config attitudeConfig,
+                                   double cgXMetres, double cgYMetres, double cgHeightMetres) {
+        boolean cgProvided = Double.isFinite(cgXMetres) && Double.isFinite(cgYMetres)
+                && finitePositive(cgHeightMetres);
+        boolean cgOmitted = Double.isNaN(cgXMetres) && Double.isNaN(cgYMetres)
+                && Double.isNaN(cgHeightMetres);
         if (!finitePositive(sprungMassKg) || !finitePositive(yawInertiaKgM2)
-                || wheelConfigs == null || wheelConfigs.length != 4 || attitudeConfig == null) {
+                || wheelConfigs == null || wheelConfigs.length != 4 || attitudeConfig == null
+                || (!cgProvided && !cgOmitted)) {
             throw new IllegalArgumentException("Profile requires positive SI mass/inertia and four wheel configs");
         }
         this.sprungMassKg = sprungMassKg;
         this.yawInertiaKgM2 = yawInertiaKgM2;
         attitudeConfig.validate();
         this.attitude = attitudeConfig.copy();
+        this.loadTransferCalibrated = cgProvided;
+        this.cgX = cgProvided ? cgXMetres : 0.0;
+        this.cgY = cgProvided ? cgYMetres : 0.0;
+        this.cgHeight = cgProvided ? cgHeightMetres : 0.0;
         this.wheels = new FourWheelSolver.WheelConfig[4];
         for (int i = 0; i < 4; i++) this.wheels[i] = validatedCopy(wheelConfigs[i]);
     }
@@ -38,6 +58,10 @@ public final class FourWheelVehicleProfile {
     public double getYawInertiaKgM2() { return yawInertiaKgM2; }
     /** Returns a detached, validated sprung-body roll/pitch calibration. */
     public ChassisAttitudeModel.Config copyAttitudeConfig() { return attitude.copy(); }
+    public boolean hasLoadTransferCalibration() { return loadTransferCalibrated; }
+    public double getCgXMetres() { return cgX; }
+    public double getCgYMetres() { return cgY; }
+    public double getCgHeightMetres() { return cgHeight; }
 
     /** Returns detached wheel calibration DTOs in FL, FR, RL, RR order. */
     public FourWheelSolver.WheelConfig[] copyWheelConfigs() {
