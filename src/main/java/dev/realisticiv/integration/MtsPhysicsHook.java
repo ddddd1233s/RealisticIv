@@ -43,6 +43,10 @@ public final class MtsPhysicsHook {
     /** Independent per-vehicle suspension travel history, fed only by measured geometry. */
     private static final Map<Entity, FourWheelSuspensionKinematics> SUSPENSION_KINEMATICS =
             Collections.synchronizedMap(new WeakHashMap<Entity, FourWheelSuspensionKinematics>());
+    private static final Map<Entity, MtsSuspensionTravelSensor.Calibration> SUSPENSION_CALIBRATIONS =
+            Collections.synchronizedMap(new WeakHashMap<Entity, MtsSuspensionTravelSensor.Calibration>());
+    private static final Map<Entity, MtsSuspensionTravelSnapshot> SUSPENSION_TELEMETRY =
+            Collections.synchronizedMap(new WeakHashMap<Entity, MtsSuspensionTravelSnapshot>());
     /** Persistent physical wheel rotation survives per-tick telemetry re-adaptation. */
     private static final Map<Entity, WheelRotationState> WHEEL_ROTATION =
             Collections.synchronizedMap(new WeakHashMap<Entity, WheelRotationState>());
@@ -173,6 +177,8 @@ public final class MtsPhysicsHook {
                         }
                         TERRAIN_CLEARANCE.put(vehicle, tracker.update(
                                 terrain, vehicle.world.getTotalWorldTime() / 20.0));
+                        updateSuspensionTravel(vehicle, kinematics, geometry, groundContacts,
+                                terrain, vehicle.world.getTotalWorldTime());
                     } catch (ReflectiveOperationException | RuntimeException terrainError) {
                         invalidateTerrainTelemetry(vehicle);
                         synchronized (TERRAIN_QUERY_REPORTED) {
@@ -424,6 +430,71 @@ public final class MtsPhysicsHook {
     public static MtsGroundContactReader.CornerContact[] getLatestGroundContacts(Entity vehicle) {
         MtsGroundContactReader.CornerContact[] contacts = GROUND_CONTACTS.get(vehicle);
         return contacts == null ? MtsGroundContactReader.emptyCorners() : contacts.clone();
+    }
+
+    private static void updateSuspensionTravel(Entity vehicle,
+            MtsVehicleKinematicsReader.Snapshot kinematics,
+            MtsVehicleGeometryAdapter.Snapshot geometry,
+            MtsGroundContactReader.CornerContact[] ground,
+            MtsTerrainContactAdapter.Snapshot terrain, long tick) {
+        MtsSuspensionTravelSensor.Calibration calibration = SUSPENSION_CALIBRATIONS.get(vehicle);
+        if (calibration == null) { SUSPENSION_TELEMETRY.remove(vehicle); return; }
+        FourWheelSuspensionKinematics tracker;
+        synchronized (SUSPENSION_KINEMATICS) {
+            tracker = SUSPENSION_KINEMATICS.get(vehicle);
+            if (tracker == null) {
+                tracker = new FourWheelSuspensionKinematics();
+                SUSPENSION_KINEMATICS.put(vehicle, tracker);
+            }
+        }
+        try {
+            MtsSuspensionTravelSensor.Measurement[] measurements =
+                    MtsSuspensionTravelSensor.measure(calibration, kinematics,
+                            geometry.originX, geometry.originY, geometry.originZ, ground, terrain);
+            FourWheelSuspensionKinematics.Result result =
+                    MtsSuspensionTravelSensor.update(tracker, tick, calibration, measurements, 0.05);
+            if (result == null) SUSPENSION_TELEMETRY.remove(vehicle);
+            else SUSPENSION_TELEMETRY.put(vehicle, new MtsSuspensionTravelSnapshot(measurements, result));
+        } catch (RuntimeException invalid) {
+            tracker.invalidate();
+            SUSPENSION_TELEMETRY.remove(vehicle);
+        }
+    }
+
+    /** Immutable diagnostic snapshot; valid only when all four calibrated corners measured this tick. */
+    public static final class MtsSuspensionTravelSnapshot {
+        public final FourWheelSuspensionKinematics.Result kinematics;
+        private final MtsSuspensionTravelSensor.Measurement[] measurements;
+        private MtsSuspensionTravelSnapshot(MtsSuspensionTravelSensor.Measurement[] m,
+                FourWheelSuspensionKinematics.Result result) {
+            measurements = m.clone(); kinematics = result;
+        }
+        public boolean isCornerValid(int corner) { return measurements[corner] != null && measurements[corner].valid; }
+        public double getMeasuredLengthM(int corner) { return measurements[corner].measuredLengthM; }
+        public double getLateralDeviationM(int corner) { return measurements[corner].lateralDeviationM; }
+    }
+
+    /** Registers explicit per-vehicle suspension geometry in heading/side/up coordinates, FL/FR/RL/RR. */
+    public static void registerSuspensionCalibration(Entity vehicle,
+            MtsSuspensionTravelSensor.Calibration calibration) {
+        if (vehicle == null || calibration == null)
+            throw new IllegalArgumentException("Vehicle and explicit suspension calibration are required");
+        SUSPENSION_CALIBRATIONS.put(vehicle, calibration);
+        SUSPENSION_KINEMATICS.remove(vehicle);
+        SUSPENSION_TELEMETRY.remove(vehicle);
+    }
+
+    public static void unregisterSuspensionCalibration(Entity vehicle) {
+        if (vehicle != null) {
+            SUSPENSION_CALIBRATIONS.remove(vehicle);
+            SUSPENSION_KINEMATICS.remove(vehicle);
+            SUSPENSION_TELEMETRY.remove(vehicle);
+        }
+    }
+
+    /** Latest calibrated four-corner suspension estimate; null means incomplete/unavailable. */
+    public static MtsSuspensionTravelSnapshot getLatestSuspensionTravel(Entity vehicle) {
+        return SUSPENSION_TELEMETRY.get(vehicle);
     }
 
     /** Latest world-space MTS lower-probe points; not terrain hit points or tire patches. */
