@@ -30,7 +30,7 @@ public final class MtsTerrainContactAdapter {
         public final boolean solid, liquid;
         public final double slipperiness;
 
-        private Contact(int cornerIndex, boolean valid,
+        Contact(int cornerIndex, boolean valid,
                 double blockX, double blockY, double blockZ,
                 double hitX, double hitY, double hitZ,
                 double probeToTerrainVerticalDistanceM,
@@ -55,7 +55,7 @@ public final class MtsTerrainContactAdapter {
     public static final class Snapshot {
         public final Contact[] contacts;
 
-        private Snapshot(Contact[] contacts) {
+        Snapshot(Contact[] contacts) {
             this.contacts = contacts.clone();
         }
 
