@@ -320,3 +320,8 @@ The force-output snapshot computes thrust and torque magnitudes with nested `Mat
 ### Null-safe optional MTS vector telemetry
 
 The chassis-kinematics reader now treats absent vector groups and absent nested angle containers as unavailable measurements (NaN) instead of dereferencing null and aborting the whole snapshot. The force-output reader already maps null vector components to NaN; regression coverage now explicitly verifies that missing optional force, torque, and motion vectors do not hide otherwise readable thrust data. Required scalar fields and missing reflected field names remain hard failures so an incompatible MTS object layout is not silently accepted.
+
+
+### Numerically stable MTS chassis velocity conversion
+
+The chassis velocity adapter now normalizes heading and side vectors with scale-first arithmetic, so finite basis vectors remain usable even when their unscaled Euclidean norm is outside the representable `double` range. Local velocity projections are also evaluated after scaling motion components, avoiding intermediate overflow when large terms cancel. The resulting world-space velocity and both local projections must still be finite; genuinely unrepresentable output is reported as invalid rather than clamped or guessed.
