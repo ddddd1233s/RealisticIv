@@ -373,3 +373,12 @@ This is the first per-vehicle runtime state hydration path at the live MTS updat
 `MtsPhysicsHook.afterMtsForces()` publishes this snapshot for the current server update and clears it on a failed read. Consumers can access it through `getLatestEngineTelemetry()`. Multiple engines preserve MTS list order.
 
 **Important unit boundary:** these are MTS telemetry values. The internal `engineForceValue` is exposed only as `engineForceValueNative`; it is not treated as N·m or newtons. RPM and gear ratio alone do not determine engine torque. The reader does not write `VehicleState.engineTorqueNm`, choose a drive axle, or assign wheel drive torque. Those require pack-defined torque curves, engine/drivetrain configuration, and a validated mapping from the MTS gear/wheel linkage to solver wheel indices.
+
+
+## MTS engine-to-driven-wheel topology bridge
+
+`MtsDrivetrainLayoutReader` now matches each `PartEngine.drivenWheels` object reference against the four `VehicleGroundDeviceBox` device lists in stable FL, FR, RL, RR order. The server post-force hook publishes the per-vehicle snapshot through `getLatestDrivetrainLayout()` alongside engine RPM/gear telemetry.
+
+The snapshot reports, per engine, which solver corners are driven, how many wheel objects were matched, and how many driven wheel objects fall outside the four supported corner groups. It also exposes aggregate driven-corner flags and the number of engines mapped to each corner. Matching is by object identity, not wheel position heuristics. Missing/ambiguous MTS structures clear the sample instead of guessing.
+
+This allows the integration to distinguish front-, rear-, and all-wheel-drive layouts from MTS's actual engine linkage, including multiple engines and additional/unmapped driven wheels. It is still **topology telemetry only**: no engine torque is fabricated, no torque is divided between wheels, and no `WheelConfig.driveTorqueNm` is written. The MTS engine's internal force accumulator has not been proven to be SI torque, so a separate validated torque conversion remains required before the solver can receive drive torque or replace stock movement.

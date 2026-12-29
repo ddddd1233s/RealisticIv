@@ -76,6 +76,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsEngineTelemetryReader.Snapshot> ENGINE_TELEMETRY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsEngineTelemetryReader.Snapshot>());
+    private static final Map<Entity, MtsDrivetrainLayoutReader.Snapshot> DRIVETRAIN_LAYOUT =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsDrivetrainLayoutReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
 
@@ -249,6 +252,7 @@ public final class MtsPhysicsHook {
         POST_GROUND.remove(vehicle);
         FORCE_OUTPUT.remove(vehicle);
         ENGINE_TELEMETRY.remove(vehicle);
+        DRIVETRAIN_LAYOUT.remove(vehicle);
         invalidateTerrainTelemetry(vehicle);
     }
 
@@ -292,12 +296,16 @@ public final class MtsPhysicsHook {
             MtsEngineTelemetryReader.Snapshot engineTelemetry =
                     MtsEngineTelemetryReader.read(vehicle);
             publishOrClear(ENGINE_TELEMETRY, vehicle, engineTelemetry);
+            MtsDrivetrainLayoutReader.Snapshot drivetrainLayout =
+                    MtsDrivetrainLayoutReader.read(vehicle);
+            publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
         } catch (ReflectiveOperationException | RuntimeException error) {
             FORCE_OUTPUT.remove(vehicle);
             ENGINE_TELEMETRY.remove(vehicle);
+            DRIVETRAIN_LAYOUT.remove(vehicle);
             POST_FORCE_KINEMATICS.remove(vehicle);
             LOGGER.warn("MTS post-force capture failed; stale post-force telemetry was cleared.", error);
         }
@@ -369,6 +377,11 @@ public final class MtsPhysicsHook {
     /** Latest powered-vehicle engine/gearbox telemetry; all values remain MTS-native. */
     public static MtsEngineTelemetryReader.Snapshot getLatestEngineTelemetry(Entity vehicle) {
         return ENGINE_TELEMETRY.get(vehicle);
+    }
+
+    /** Latest per-engine driven-wheel topology mapped to FL, FR, RL, RR slots. */
+    public static MtsDrivetrainLayoutReader.Snapshot getLatestDrivetrainLayout(Entity vehicle) {
+        return DRIVETRAIN_LAYOUT.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
