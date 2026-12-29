@@ -305,3 +305,8 @@ The animation-derived tread-speed diagnostic now checks the product of converted
 ### Independent validity for averaged MTS wheel fields
 
 Each grounded-wheel corner field now maintains its own finite-sample count and incremental mean. A missing or non-finite optional value (for example, an unavailable friction accumulator) is excluded only from that field's mean; it no longer aborts the complete corner read or discards otherwise valid wheel position, diameter, or animation telemetry. A field with no finite samples remains unavailable (NaN). The overall grounded contact count remains the number of accepted contact devices, not the sample count of any individual optional field. Regression tests cover mixed finite/missing samples and fields with no valid samples.
+
+
+### Post-step telemetry freshness
+
+MTS post-force and post-ground capture now clears the corresponding cached snapshot when the reader returns no sample, rather than retaining a previous update's data. Client-side or detached-entity callbacks also clear those boundary snapshots. A shared publish-or-clear helper is covered by tests for null invalidation, replacement by a current sample, and isolation between vehicles. This prevents a missing current read from being mistaken for current force or chassis state.
