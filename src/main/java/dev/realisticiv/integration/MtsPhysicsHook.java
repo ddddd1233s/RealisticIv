@@ -356,8 +356,9 @@ public final class MtsPhysicsHook {
             publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
             // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
             MtsPowertrainRuntime.update(vehicle);
-            // Shadow-run only when an external adapter has supplied a complete,
-            // calibrated SI wheel sample for this exact server world tick.
+            // Build the per-tick solver sample directly from the calibrated MTS telemetry.
+            // Missing profile/steering/sensor data leaves stock MTS untouched and the solver idle.
+            submitAutomaticFourWheelSample(vehicle, vehicle.world.getTotalWorldTime());
             boolean solverStepCompleted = MtsFourWheelSolverRuntime.step(
                     vehicle, vehicle.world.getTotalWorldTime(),
                     MtsPowertrainRuntime.getLatest(vehicle));
@@ -733,6 +734,60 @@ public final class MtsPhysicsHook {
                 WHEEL_ROTATION.put(vehicle, state);
             }
             return state;
+        }
+    }
+
+    /** Registers calibrated front/rear wheel steering angles in radians (FL, FR, RL, RR). */
+    public static void registerWheelSteeringAngles(Entity vehicle, double[] anglesRadians) {
+        if (vehicle == null || anglesRadians == null || anglesRadians.length != 4) {
+            throw new IllegalArgumentException("Vehicle and four steering angles are required");
+        }
+        double[] copy = anglesRadians.clone();
+        for (double angle : copy) {
+            if (!Double.isFinite(angle)) {
+                throw new IllegalArgumentException("Steering angles must be finite radians");
+            }
+        }
+        STEERING_ANGLES.put(vehicle, copy);
+    }
+
+    public static void unregisterWheelSteeringAngles(Entity vehicle) {
+        if (vehicle != null) {
+            STEERING_ANGLES.remove(vehicle);
+            TIRE_SLIP_TELEMETRY.remove(vehicle);
+        }
+    }
+
+    /**
+     * Automatically assembles this tick's solver sample from the latest MTS
+     * chassis/wheel telemetry. It requires an explicit SI vehicle profile and
+     * calibrated steering geometry; incomplete tire/suspension provenance keeps
+     * replacement disabled inside the runtime readiness gate.
+     */
+    private static boolean submitAutomaticFourWheelSample(Entity vehicle, long tick) {
+        FourWheelVehicleProfile profile = VEHICLE_PROFILES.get(vehicle);
+        VehicleState chassis = SOLVER_CHASSIS_STATE.get(vehicle);
+        MtsWheelSolverInputAdapter.AdaptedWheels wheels = SOLVER_WHEELS.get(vehicle);
+        double[] steering = STEERING_ANGLES.get(vehicle);
+        if (profile == null || chassis == null || wheels == null || steering == null
+                || wheels.inputs == null || wheels.inputs.length != 4) {
+            return false;
+        }
+        try {
+            VehicleState state = MtsChassisStateAdapter.copyOf(chassis);
+            FourWheelSolver.WheelConfig[] configs = profile.copyWheelConfigs();
+            double frontSteering = (steering[0] + steering[1]) * 0.5;
+            state.steering = frontSteering;
+            for (int i = 0; i < 4; i++) {
+                if (wheels.inputs[i] == null || !Double.isFinite(steering[i])) return false;
+                configs[i].steerAngleRad = steering[i];
+            }
+            MtsFourWheelSolverRuntime.submitSample(vehicle, tick, state, configs,
+                    wheels.inputs, profile);
+            return true;
+        } catch (RuntimeException invalidSample) {
+            MtsFourWheelSolverRuntime.clear(vehicle);
+            return false;
         }
     }
 
