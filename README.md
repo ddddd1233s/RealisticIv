@@ -295,3 +295,8 @@ The same invalidation path also runs when a hook is invoked without a live serve
 ### MTS wheel telemetry averaging bounds
 
 Grounded-device corner telemetry and static wheel-reference positions are averaged with an incremental weighted mean instead of summing all samples before division. This avoids overflow when several individually finite MTS values have a sum outside the representable double range, and also handles large samples with opposite signs without an overflowing subtraction. Invalid/non-finite source samples remain excluded by the existing reader checks. This protects the telemetry aggregation boundary; it does not change wheel physics, infer suspension travel, or make the MTS animation speed an independent wheel-speed sensor.
+
+
+### MTS wheel tread-speed diagnostic overflow handling
+
+The animation-derived tread-speed diagnostic now checks the product of converted wheel radius and angular speed. If both source values are finite but their product is outside the representable double range, the diagnostic slot is marked invalid (NaN) rather than exposing infinity to mismatch telemetry or downstream diagnostics. The independent physical wheel-spin input remains zero and is not seeded from this MTS animation value. This is diagnostic fault containment, not a measured tire-slip or physical wheel-speed sensor.
