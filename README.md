@@ -476,3 +476,10 @@ The acceleration and CG values must come from a calibrated adapter; they are not
 `FourWheelSolver` now reports roll and pitch moments from the four individual vertical suspension reactions. `ChassisAttitudeModel` integrates those moments into sprung-body roll/pitch angles and angular rates using calibrated roll/pitch inertia and damping, with configurable angular travel limits. Unequal left/right compression creates body roll; unequal front/rear compression creates pitch. Symmetric compression produces no artificial attitude moment.
 
 This is a calibrated attitude dynamics stage, not a full multibody suspension geometry solver. It requires valid wheel positions and suspension travel in SI units; the model does not infer suspension motion from MTS wheel animation. The attitude state is a standalone per-vehicle component for a future runtime bridge.
+
+
+## Vertical chassis dynamics, free fall and landing
+
+VerticalChassisDynamics integrates sprung-body heave from the sum of four per-wheel normal reactions. When all four corners lose contact, the body follows ballistic gravity; when contact returns, the current spring/damper solver reactions decelerate the fall. The runtime reports support force, contact count, airborne state and touchdown transition. Updates are tick-ordered and transactional: invalid wheel samples or duplicate ticks do not mutate history.
+
+This is a calibrated SI heave state component. It does not invent ground height or collision geometry and is not yet wired to MTS entity vertical motion. Landing response depends on real suspension compression and damper velocity being supplied to FourWheelSolver; MTS probe clearance alone is not suspension travel.
