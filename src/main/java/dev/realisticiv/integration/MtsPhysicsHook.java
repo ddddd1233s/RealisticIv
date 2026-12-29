@@ -7,7 +7,6 @@ import java.util.WeakHashMap;
 
 import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
-import dev.realisticiv.physics.FourWheelSolver;
 import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
@@ -310,8 +309,9 @@ public final class MtsPhysicsHook {
             // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
             MtsPowertrainRuntime.update(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
-            MtsPowertrainRuntime.applyLatestTorqueTo(vehicle,
-                    solverWheels == null ? null : solverWheels.configs);
+            if (solverWheels != null) {
+                MtsPowertrainRuntime.applyLatestTorqueTo(vehicle, solverWheels.configs);
+            }
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             publishOrClear(POST_FORCE_KINEMATICS, vehicle, kinematics);
