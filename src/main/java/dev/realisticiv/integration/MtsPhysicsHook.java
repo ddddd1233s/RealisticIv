@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -24,6 +25,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelSolverInputAdapter.AdaptedWheels> SOLVER_WHEELS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelSolverInputAdapter.AdaptedWheels>());
+    /** Persistent physical wheel rotation survives per-tick telemetry re-adaptation. */
+    private static final Map<Entity, WheelRotationState> WHEEL_ROTATION =
+            Collections.synchronizedMap(new WeakHashMap<Entity, WheelRotationState>());
     private static final Map<Entity, MtsChassisVelocityAdapter.Velocity> CHASSIS_VELOCITY =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsChassisVelocityAdapter.Velocity>());
@@ -104,7 +108,8 @@ public final class MtsPhysicsHook {
                     MtsGroundContactReader.read(vehicle);
             GROUND_CONTACTS.put(vehicle, groundContacts);
             LATEST.put(vehicle, corners);
-            SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(corners));
+            SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(
+                    corners, getOrCreateWheelRotationState(vehicle)));
             MtsVehicleKinematicsReader.Snapshot kinematics =
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) {
@@ -361,6 +366,32 @@ public final class MtsPhysicsHook {
      * suspension and tire-grip semantics are calibrated; callers must not
      * interpret this snapshot as a force-ready replacement configuration.
      */
+    private static WheelRotationState getOrCreateWheelRotationState(Entity vehicle) {
+        synchronized (WHEEL_ROTATION) {
+            WheelRotationState state = WHEEL_ROTATION.get(vehicle);
+            if (state == null) {
+                state = new WheelRotationState();
+                WHEEL_ROTATION.put(vehicle, state);
+            }
+            return state;
+        }
+    }
+
+    /** Persistent physical wheel state for this vehicle, never sourced from MTS animation. */
+    public static WheelRotationState getWheelRotationState(Entity vehicle) {
+        return vehicle == null ? null : getOrCreateWheelRotationState(vehicle);
+    }
+
+    /**
+     * Commits the latest adapted wheel DTOs after a successful external solver step.
+     * The solver must have completed its chassis transaction before this is called.
+     */
+    public static void commitLatestSolvedWheelRotation(Entity vehicle) {
+        if (vehicle == null) return;
+        MtsWheelSolverInputAdapter.AdaptedWheels adapted = SOLVER_WHEELS.get(vehicle);
+        if (adapted != null) adapted.commitRotationState();
+    }
+
     public static MtsWheelSolverInputAdapter.AdaptedWheels getLatestSolverWheels(Entity vehicle) {
         return SOLVER_WHEELS.get(vehicle);
     }
