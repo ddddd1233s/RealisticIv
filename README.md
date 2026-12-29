@@ -357,3 +357,10 @@ The MTS hook now owns a weakly keyed four-corner `WheelRotationState` per vehicl
 `MtsChassisStateAdapter` now transfers the verified world-space position (provided by the caller), SI world velocity from `MtsChassisVelocityAdapter`, horizontal heading from the MTS +Z-forward basis, and a separately validated yaw rate into an existing `VehicleState`. It validates the complete sample before writing any dynamic field, so invalid heading, velocity, position, or angular rate leaves the target unchanged.
 
 The adapter intentionally preserves mass, engine torque, gear/final-drive ratios, brake capacity, steering controls, tire grip, and suspension parameters. Those values are not silently inferred from MTS-native accumulators or unverified units. This is a tested state-conversion boundary for the future live solver bridge; it does not yet invoke `PhysicsEngine.stepWithWheels` from MTS or apply replacement motion to the entity.
+
+
+## Per-vehicle live MTS chassis-state hydration
+
+The server-side pre-force hook now assembles a per-entity `VehicleState` from the current MTS update when both signed linear velocity and the basis-derived angular-velocity sample are valid. World X/Z position comes from the Minecraft entity position, velocity is converted by the verified 20-TPS MTS motion adapter, heading is mapped from the MTS +Z-forward basis, and planar yaw rate uses the estimated world-up angular component. The hook clears this cached state whenever the required current-tick sample is invalid, and exposes only a detached copy so an external consumer cannot mutate the cache.
+
+This is the first per-vehicle runtime state hydration path at the live MTS update boundary. It intentionally does **not** call `PhysicsEngine.stepWithWheels`, invent throttle/gear/engine torque/brake/grip/suspension values, or write velocity/position back to the entity. Those inputs and the authoritative movement/network commit still need validated adapters before stock ground operations can safely be replaced. The `VehicleState` physical-parameter defaults are placeholders until a pack-aware configuration source is implemented.

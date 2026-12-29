@@ -54,6 +54,35 @@ public final class MtsChassisStateAdapter {
         return true;
     }
 
+    /** Returns an independent copy so callers cannot mutate the hook's cached state. */
+    public static VehicleState copyOf(VehicleState source) {
+        if (source == null) return null;
+        VehicleState copy = new VehicleState();
+        copy.massKg = source.massKg;
+        copy.yawInertia = source.yawInertia;
+        copy.x = source.x;
+        copy.z = source.z;
+        copy.vx = source.vx;
+        copy.vz = source.vz;
+        copy.yaw = source.yaw;
+        copy.yawRate = source.yawRate;
+        copy.throttle = source.throttle;
+        copy.brake = source.brake;
+        copy.steering = source.steering;
+        copy.engineTorqueNm = source.engineTorqueNm;
+        copy.gearRatio = source.gearRatio;
+        copy.finalDrive = source.finalDrive;
+        copy.wheelRadius = source.wheelRadius;
+        copy.dragCoefficient = source.dragCoefficient;
+        copy.frontalArea = source.frontalArea;
+        copy.rollingResistance = source.rollingResistance;
+        copy.maxSteerRadians = source.maxSteerRadians;
+        copy.wheelBase = source.wheelBase;
+        copy.maxBrakeForceN = source.maxBrakeForceN;
+        copy.surface = source.surface;
+        return copy;
+    }
+
     private static boolean finite(double value) {
         return !Double.isNaN(value) && !Double.isInfinite(value);
     }

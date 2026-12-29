@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import dev.realisticiv.physics.VehicleState;
 import dev.realisticiv.physics.WheelRotationState;
 import net.minecraft.entity.Entity;
 import org.apache.logging.log4j.LogManager;
@@ -25,6 +26,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsWheelSolverInputAdapter.AdaptedWheels> SOLVER_WHEELS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsWheelSolverInputAdapter.AdaptedWheels>());
+    /** Per-vehicle SI chassis state hydrated from the current MTS server tick. */
+    private static final Map<Entity, VehicleState> SOLVER_CHASSIS_STATE =
+            Collections.synchronizedMap(new WeakHashMap<Entity, VehicleState>());
     /** Persistent physical wheel rotation survives per-tick telemetry re-adaptation. */
     private static final Map<Entity, WheelRotationState> WHEEL_ROTATION =
             Collections.synchronizedMap(new WeakHashMap<Entity, WheelRotationState>());
@@ -170,6 +174,25 @@ public final class MtsPhysicsHook {
                         kinematics.sideX, kinematics.sideY, kinematics.sideZ,
                         vehicle.world.getTotalWorldTime() / 20.0);
                 BASIS_ANGULAR_VELOCITY.put(vehicle, angularVelocity);
+                // Hydrate a per-entity solver state only after both linear and
+                // angular kinematics are valid for this server update.
+                if (velocity.valid && angularVelocity.valid) {
+                    VehicleState solverState;
+                    synchronized (SOLVER_CHASSIS_STATE) {
+                        solverState = SOLVER_CHASSIS_STATE.get(vehicle);
+                        if (solverState == null) {
+                            solverState = new VehicleState();
+                            SOLVER_CHASSIS_STATE.put(vehicle, solverState);
+                        }
+                    }
+                    if (!MtsChassisStateAdapter.apply(kinematics, velocity,
+                            vehicle.posX, vehicle.posZ,
+                            angularVelocity.worldYRadPerSecond, solverState)) {
+                        SOLVER_CHASSIS_STATE.remove(vehicle);
+                    }
+                } else {
+                    SOLVER_CHASSIS_STATE.remove(vehicle);
+                }
                 WHEEL_SPEED_MISMATCH.put(vehicle,
                         MtsWheelSpeedMismatchTelemetry.calculate(
                                 SOLVER_WHEELS.get(vehicle), velocity));
@@ -212,6 +235,7 @@ public final class MtsPhysicsHook {
         GROUND_CONTACTS.remove(vehicle);
         SOLVER_WHEELS.remove(vehicle);
         CHASSIS_VELOCITY.remove(vehicle);
+        SOLVER_CHASSIS_STATE.remove(vehicle);
         WHEEL_SPEED_MISMATCH.remove(vehicle);
         BASIS_ANGULAR_ESTIMATORS.remove(vehicle);
         BASIS_ANGULAR_VELOCITY.remove(vehicle);
@@ -339,6 +363,16 @@ public final class MtsPhysicsHook {
     /** Signed chassis-local velocity derived from MTS motion and its heading/side basis. */
     public static MtsChassisVelocityAdapter.Velocity getLatestChassisVelocity(Entity vehicle) {
         return CHASSIS_VELOCITY.get(vehicle);
+    }
+
+    /**
+     * Returns a detached copy of the current SI chassis state assembled during
+     * the latest valid server-side pre-force sample. This is input hydration
+     * only; the hook does not advance the solver or write motion back to MTS.
+     */
+    public static VehicleState getLatestSolverChassisState(Entity vehicle) {
+        VehicleState state = SOLVER_CHASSIS_STATE.get(vehicle);
+        return state == null ? null : MtsChassisStateAdapter.copyOf(state);
     }
 
     /** World angular velocity estimated from consecutive MTS heading/side bases. */

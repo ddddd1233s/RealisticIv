@@ -92,4 +92,25 @@ public class MtsChassisStateAdapterTest {
         assertFalse(MtsChassisStateAdapter.apply(snapshot(0, 1, 0, 0),
                 velocity(0, 1, 0, 0), 0, 0, Double.NaN, state));
     }
+
+    @Test
+    public void copiedStateIsDetachedAndPreservesPhysicalConfiguration() {
+        VehicleState original = new VehicleState();
+        original.x = 12;
+        original.vz = -9;
+        original.engineTorqueNm = 525;
+        original.surface = dev.realisticiv.physics.Surface.GRAVEL;
+
+        VehicleState copy = MtsChassisStateAdapter.copyOf(original);
+        assertNotSame(original, copy);
+        assertEquals(12, copy.x, 0);
+        assertEquals(-9, copy.vz, 0);
+        assertEquals(525, copy.engineTorqueNm, 0);
+        assertSame(original.surface, copy.surface);
+
+        copy.x = 100;
+        copy.engineTorqueNm = 1;
+        assertEquals(12, original.x, 0);
+        assertEquals(525, original.engineTorqueNm, 0);
+    }
 }
