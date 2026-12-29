@@ -47,7 +47,7 @@ public final class TireForceModel {
         double rawLateralSlip = Math.tan(clamp(slipAngleRad, -1.35, 1.35));
         double fx = smoothSaturate(longitudinalStiffnessN * slipRatio, limit);
         double fy = -smoothSaturate(corneringStiffnessN * rawLateralSlip, limit);
-        double magnitude = checked(Math.hypot(fx, fy), "combined tire force");
+        double magnitude = checked(Math.hypot(fx, fy), "combined tire-force magnitude");
         if (magnitude > limit && magnitude > EPSILON) {
             double scale = limit / magnitude;
             fx = checked(fx * scale, "combined-slip longitudinal force");
