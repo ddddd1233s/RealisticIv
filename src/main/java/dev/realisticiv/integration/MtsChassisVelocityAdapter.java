@@ -64,10 +64,10 @@ public final class MtsChassisVelocityAdapter {
         double worldX = state.motionX * scale;
         double worldY = state.motionY * scale;
         double worldZ = state.motionZ * scale;
-        double longitudinal = (state.motionX * headingX
-                + state.motionY * headingY + state.motionZ * headingZ) * scale;
-        double lateral = (state.motionX * sideX
-                + state.motionY * sideY + state.motionZ * sideZ) * scale;
+        double longitudinal = scaledProjection(state.motionX, state.motionY,
+                state.motionZ, headingX, headingY, headingZ, scale);
+        double lateral = scaledProjection(state.motionX, state.motionY,
+                state.motionZ, sideX, sideY, sideZ, scale);
 
         if (!finite(worldX) || !finite(worldY) || !finite(worldZ)
                 || !finite(longitudinal) || !finite(lateral)) {
@@ -76,8 +76,22 @@ public final class MtsChassisVelocityAdapter {
         return new Velocity(true, worldX, worldY, worldZ, longitudinal, lateral);
     }
 
+    /**
+     * Computes dot(motion, axis) * scale without overflowing intermediate
+     * products when large motion components partially cancel.
+     */
+    private static double scaledProjection(double x, double y, double z,
+                                           double axisX, double axisY, double axisZ,
+                                           double scale) {
+        double magnitude = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+        if (magnitude == 0.0) return 0.0;
+        double normalizedDot = (x / magnitude) * axisX
+                + (y / magnitude) * axisY + (z / magnitude) * axisZ;
+        return (normalizedDot * magnitude) * scale;
+    }
+
     private static double length(double x, double y, double z) {
-        return Math.sqrt(x * x + y * y + z * z);
+        return Math.hypot(Math.hypot(x, y), z);
     }
 
     private static boolean finitePositive(double value) {
