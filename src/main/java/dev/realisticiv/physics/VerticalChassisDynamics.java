@@ -45,6 +45,12 @@ public final class VerticalChassisDynamics {
     }
     public synchronized State snapshot(){return snapshot(false);}
     private State snapshot(boolean landed){return new State(height,velocity,acceleration,support,contactCount,contactCount==0,landed);}
+    /** Independent copy for atomic multi-model runtime transactions. */
+    public synchronized VerticalChassisDynamics copy(){
+        VerticalChassisDynamics c=new VerticalChassisDynamics();
+        c.height=height;c.velocity=velocity;c.acceleration=acceleration;c.support=support;
+        c.contactCount=contactCount;c.lastTick=lastTick;c.initialized=initialized;return c;
+    }
     public synchronized void reset(){height=0;velocity=0;acceleration=0;support=0;contactCount=0;lastTick=Long.MIN_VALUE;initialized=false;}
     private static double checked(double v){if(!Double.isFinite(v))throw new IllegalArgumentException("Unrepresentable vertical chassis state");return v;}
 }

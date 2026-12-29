@@ -57,6 +57,11 @@ public final class ChassisAttitudeModel {
         return snapshot();
     }
 
+    /** Independent copy for atomic runtime publication. */
+    public synchronized ChassisAttitudeModel copy(){
+        ChassisAttitudeModel c=new ChassisAttitudeModel();
+        c.roll=roll;c.pitch=pitch;c.rollRate=rollRate;c.pitchRate=pitchRate;return c;
+    }
     public synchronized State snapshot(){return new State(roll,pitch,rollRate,pitchRate);}
     public synchronized void reset(){roll=0;pitch=0;rollRate=0;pitchRate=0;}
     private static boolean positive(double v){return Double.isFinite(v)&&v>0;}

@@ -47,6 +47,10 @@ public class MtsFourWheelSolverRuntimeTest {
         assertNotNull(result);
         assertEquals(42, result.tick);
         assertTrue(result.axle.totalNormalLoadN > 0.0);
+        assertNotNull(result.vertical);
+        assertNotNull(result.attitude);
+        assertFalse(result.vertical.airborne);
+        assertEquals(0.0, result.vertical.verticalAccelerationMps2, 1.0e-8);
         result.predictedState.vx = 99999;
         result.axle.wheels[0].normalLoadN = -1;
         MtsFourWheelSolverRuntime.Result detached = MtsFourWheelSolverRuntime.getLatest(vehicle);

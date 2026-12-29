@@ -9,6 +9,8 @@ import dev.realisticiv.physics.FourWheelVehicleProfile;
 import dev.realisticiv.physics.PhysicsEngine;
 import dev.realisticiv.physics.PowertrainTorqueDistributor;
 import dev.realisticiv.physics.VehicleState;
+import dev.realisticiv.physics.VerticalChassisDynamics;
+import dev.realisticiv.physics.ChassisAttitudeModel;
 
 /**
  * Per-vehicle shadow execution of the four-wheel solver at the live MTS update
@@ -22,12 +24,18 @@ public final class MtsFourWheelSolverRuntime {
         public final FourWheelSolver.AxleResult axle;
         public final double[] wheelAngularVelocityRadps;
         public final double[] wheelAngularPositionRad;
+        public final VerticalChassisDynamics.State vertical;
+        public final ChassisAttitudeModel.State attitude;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
-                       FourWheelSolver.WheelInput[] inputs) {
+                       FourWheelSolver.WheelInput[] inputs,
+                       VerticalChassisDynamics.State vertical,
+                       ChassisAttitudeModel.State attitude) {
             this.tick = tick;
             this.predictedState = copyState(state);
             this.axle = copyAxle(axle);
+            this.vertical = vertical;
+            this.attitude = attitude;
             this.wheelAngularVelocityRadps = new double[4];
             this.wheelAngularPositionRad = new double[4];
             for (int i = 0; i < 4; i++) {
@@ -43,7 +51,7 @@ public final class MtsFourWheelSolverRuntime {
                 inputs[i].wheelAngularVelocityRadps = wheelAngularVelocityRadps[i];
                 inputs[i].wheelAngularPositionRad = wheelAngularPositionRad[i];
             }
-            return new Result(tick, predictedState, axle, inputs);
+            return new Result(tick, predictedState, axle, inputs, vertical, attitude);
         }
     }
 
@@ -65,6 +73,8 @@ public final class MtsFourWheelSolverRuntime {
     private static final class Entry {
         Sample sample;
         Result result;
+        VerticalChassisDynamics vertical = new VerticalChassisDynamics();
+        ChassisAttitudeModel attitude = new ChassisAttitudeModel();
     }
 
     private static final Map<Object, Entry> VEHICLES =
@@ -145,10 +155,19 @@ public final class MtsFourWheelSolverRuntime {
                 if (powertrain != null) powertrain.applyTo(workingConfigs);
                 PhysicsEngine engine = new PhysicsEngine();
                 engine.stepWithWheels(workingState, workingConfigs, workingInputs);
-                Result result = new Result(tick, workingState,
-                        FourWheelSolver.solve(copyConfigs(workingConfigs),
-                                copyInputs(sample.inputs), workingState.massKg,
-                                PhysicsEngine.fixedStepSeconds()), workingInputs);
+                FourWheelSolver.AxleResult axle = FourWheelSolver.solve(copyConfigs(workingConfigs),
+                        copyInputs(sample.inputs), workingState.massKg,
+                        PhysicsEngine.fixedStepSeconds());
+                VerticalChassisDynamics nextVertical = entry.vertical.copy();
+                ChassisAttitudeModel nextAttitude = entry.attitude.copy();
+                VerticalChassisDynamics.State verticalState = nextVertical.step(tick,
+                        workingState.massKg, axle, PhysicsEngine.fixedStepSeconds());
+                ChassisAttitudeModel.State attitudeState = nextAttitude.step(axle,
+                        new ChassisAttitudeModel.Config(), PhysicsEngine.fixedStepSeconds());
+                Result result = new Result(tick, workingState, axle, workingInputs,
+                        verticalState, attitudeState);
+                entry.vertical = nextVertical;
+                entry.attitude = nextAttitude;
                 entry.result = result;
                 entry.sample = null;
                 return true;
@@ -239,6 +258,8 @@ public final class MtsFourWheelSolverRuntime {
         copy.forceYNewtons = source.forceYNewtons;
         copy.yawMomentNm = source.yawMomentNm;
         copy.totalNormalLoadN = source.totalNormalLoadN;
+        copy.rollMomentNm = source.rollMomentNm;
+        copy.pitchMomentNm = source.pitchMomentNm;
         for (int i = 0; i < 4; i++) {
             FourWheelSolver.WheelResult from = source.wheels[i];
             FourWheelSolver.WheelResult to = copy.wheels[i];

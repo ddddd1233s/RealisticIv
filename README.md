@@ -483,3 +483,8 @@ This is a calibrated attitude dynamics stage, not a full multibody suspension ge
 VerticalChassisDynamics integrates sprung-body heave from the sum of four per-wheel normal reactions. When all four corners lose contact, the body follows ballistic gravity; when contact returns, the current spring/damper solver reactions decelerate the fall. The runtime reports support force, contact count, airborne state and touchdown transition. Updates are tick-ordered and transactional: invalid wheel samples or duplicate ticks do not mutate history.
 
 This is a calibrated SI heave state component. It does not invent ground height or collision geometry and is not yet wired to MTS entity vertical motion. Landing response depends on real suspension compression and damper velocity being supplied to FourWheelSolver; MTS probe clearance alone is not suspension travel.
+
+
+## Per-vehicle runtime integration of heave and body attitude
+
+The shadow four-wheel runtime now keeps independent weak-keyed vertical and roll/pitch model state for each vehicle. After a valid four-corner solver transaction, it advances heave from total normal support and body attitude from suspension reaction moments using the same fixed timestep. The immutable result publishes tire/suspension forces, vertical state and attitude together. Both stateful models are copied before stepping and committed only when the complete transaction succeeds, preventing partial per-tick state advancement. This remains diagnostic/shadow output: no vertical position, roll or pitch is written to the live MTS entity until a verified MTS movement adapter is available.
