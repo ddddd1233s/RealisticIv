@@ -103,7 +103,6 @@ public class FourWheelSolverTest {
     public void contactingWheelUsesGripLimitedRoadReactionInSpinIntegration() {
         FourWheelSolver.WheelConfig[] config = configs();
         FourWheelSolver.WheelInput[] input = contacts();
-        config[0].wheelAngularVelocityRadps = 0.0;
         input[0].wheelAngularVelocityRadps = 4.0;
         input[0].slipRatio = 1.0;
         input[0].surfaceGrip = 0.1;
