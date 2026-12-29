@@ -315,3 +315,8 @@ MTS post-force and post-ground capture now clears the corresponding cached snaps
 ### Numerically stable MTS force-vector magnitudes
 
 The force-output snapshot computes thrust and torque magnitudes with nested `Math.hypot` rather than squaring components and summing them. This avoids avoidable overflow for a representable large single-axis vector and underflow for very small components; a magnitude still becomes positive infinity when the true Euclidean norm exceeds the `double` range, and NaN inputs remain visible as NaN. Regression tests cover both numeric extremes and non-finite propagation.
+
+
+### Null-safe optional MTS vector telemetry
+
+The chassis-kinematics reader now treats absent vector groups and absent nested angle containers as unavailable measurements (NaN) instead of dereferencing null and aborting the whole snapshot. The force-output reader already maps null vector components to NaN; regression coverage now explicitly verifies that missing optional force, torque, and motion vectors do not hide otherwise readable thrust data. Required scalar fields and missing reflected field names remain hard failures so an incompatible MTS object layout is not silently accepted.
