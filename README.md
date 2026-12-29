@@ -335,3 +335,8 @@ MTS snapshot differences now preserve unavailable samples as `NaN` and reject su
 ### Per-update MTS post-step telemetry isolation
 
 At the beginning of each server-side vehicle update, force-output, post-force, and post-ground snapshots from the preceding update are cleared before new measurements are captured. This prevents a missing or delayed transformer callback from exposing a mixed-tick ground-operation delta or stale force output as if it belonged to the current update. The reset is scoped to the current vehicle and does not affect other vehicles. Stock MTS physics execution is unchanged.
+
+
+## Per-step four-wheel rotational integration
+
+The four-wheel solver now completes the wheel-spin step instead of returning angular acceleration alone. Each corner result includes angular acceleration, end-of-step angular velocity, and signed angular displacement computed with the supplied timestep (trapezoidal integration of the start/end angular speeds). Drive and brake torque continue to act on all wheels, including airborne wheels; road-reaction torque is applied only while that wheel is in contact. Tire reaction torque is calculated from the already friction-circle-limited longitudinal tire force, so the wheel and chassis paths use the same bounded tire-force result. Every derived rotational value is checked before it is returned. Regression tests cover airborne drive/braking and rotation, plus contact reaction and timestep-based integration. This is a solver capability; the live MTS bridge still does not provide calibrated drive/brake torque or independent physical wheel spin, so it is not yet active in-game.
