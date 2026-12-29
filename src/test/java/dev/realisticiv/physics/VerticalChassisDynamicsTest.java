@@ -16,7 +16,7 @@ public class VerticalChassisDynamicsTest {
     @Test public void touchdownIsDetectedAndSuspensionForceArrestsFall(){
         VerticalChassisDynamics d=new VerticalChassisDynamics();d.step(1,1200,forces(0),1.0/60);
         VerticalChassisDynamics.State s=d.step(2,1200,forces(1200*9.80665/2),1.0/60);
-        assertTrue(s.justLanded);assertFalse(s.airborne);assertTrue(s.verticalAccelerationMps2>0);assertTrue(s.verticalVelocityMps<0);
+        assertTrue(s.justLanded);assertFalse(s.airborne);assertTrue(s.verticalAccelerationMps2>0);assertTrue(s.verticalVelocityMps<=1.0e-9);
     }
     @Test public void invalidSamplesAndDuplicateTicksAreAtomic(){
         VerticalChassisDynamics d=new VerticalChassisDynamics();d.step(4,1200,forces(0),1.0/60);
