@@ -35,5 +35,28 @@ public class WheelLoadTransferTest {
         for(double v:n) assertTrue(v>=0);
         assertEquals(0,n[0],0);
     }
+    @Test public void acceptsSmallPackMountOffsetsAndUsesAveragedWheelbaseAndTrack() {
+        FourWheelSolver.WheelConfig[] w=wheels();
+        w[0].xM=1.22; w[1].xM=1.18;
+        w[2].xM=-1.18; w[3].xM=-1.22;
+        w[0].yM=.76; w[2].yM=.74;
+        w[1].yM=-.74; w[3].yM=-.76;
+        double[] loads=WheelLoadTransfer.calculate(w,1200,
+                new WheelLoadTransfer.Input(0,0,.55,3.0,2.0));
+        assertEquals(1200*9.80665,sum(loads),1e-7);
+        for(double load:loads) assertTrue(Double.isFinite(load)&&load>=0.0);
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsWheelMountOffsetsOutsidePackGeometryTolerance() {
+        FourWheelSolver.WheelConfig[] w=wheels();
+        w[0].xM=1.6;
+        WheelLoadTransfer.calculate(w,1200,new WheelLoadTransfer.Input(0,0,.55,0,0));
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void rejectsReversedOrInvalidTrack() {
+        FourWheelSolver.WheelConfig[] w=wheels();
+        for(FourWheelSolver.WheelConfig wheel:w) wheel.yM=-wheel.yM;
+        WheelLoadTransfer.calculate(w,1200,new WheelLoadTransfer.Input(0,0,.55,0,0));
+    }
     private static double sum(double[] n){double s=0;for(double v:n)s+=v;return s;}
 }
