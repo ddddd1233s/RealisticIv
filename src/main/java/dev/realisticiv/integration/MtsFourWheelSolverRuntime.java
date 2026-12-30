@@ -29,8 +29,8 @@ public final class MtsFourWheelSolverRuntime {
         public final VerticalChassisDynamics.State vertical;
         public final ChassisAttitudeModel.State attitude;
         public final ChassisAccelerationEstimator.State acceleration;
-        public final String groundReplacementBlockReason;
-        /** Human-readable reason why calibrated live writeback is still blocked. */
+        public final boolean groundReplacementReady;
+        /** Human-readable reason why calibrated live writeback is still blocked; null means ready. */
         public final String groundReplacementBlockReason;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
@@ -75,7 +75,7 @@ public final class MtsFourWheelSolverRuntime {
         final ChassisAttitudeModel.Config attitudeConfig;
         final boolean loadTransferCalibrated;
         final double cgX, cgY, cgHeight;
-        final boolean groundReplacementReady;
+        final String groundReplacementBlockReason;
 
         Sample(long tick, VehicleState state, FourWheelSolver.WheelConfig[] configs,
                FourWheelSolver.WheelInput[] inputs,
