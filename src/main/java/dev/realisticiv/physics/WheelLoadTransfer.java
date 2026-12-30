@@ -3,6 +3,8 @@ package dev.realisticiv.physics;
 /** Quasi-static FL/FR/RL/RR normal-load transfer. Coordinates x forward, y left, z up; SI units. */
 public final class WheelLoadTransfer {
     private static final double G = 9.80665;
+    private static final double MIN_GEOMETRY_TOLERANCE_M = 0.02;
+    private static final double RELATIVE_GEOMETRY_TOLERANCE = 0.02;
     private WheelLoadTransfer() { }
 
     public static final class Input {
@@ -17,7 +19,12 @@ public final class WheelLoadTransfer {
         }
     }
 
-    /** Negative loads are clamped to zero to represent wheel lift; FL, FR, RL, RR. */
+    /**
+     * Negative loads are clamped to zero to represent wheel lift; FL, FR, RL, RR.
+     * Pack-derived wheel mounts are not always perfectly symmetric. Axle and track
+     * dimensions are therefore calculated from opposing-corner averages, while
+     * small mount offsets are accepted within a 2 cm / 2% geometry tolerance.
+     */
     public static double[] calculate(FourWheelSolver.WheelConfig[] w, double massKg, Input in) {
         if (w==null || w.length!=4 || in==null || !Double.isFinite(massKg) || !(massKg>0))
             throw new IllegalArgumentException("Four wheels, positive mass and input are required");
@@ -27,10 +34,15 @@ public final class WheelLoadTransfer {
         double frontX=(w[0].xM+w[1].xM)*.5, rearX=(w[2].xM+w[3].xM)*.5;
         double leftY=(w[0].yM+w[2].yM)*.5, rightY=(w[1].yM+w[3].yM)*.5;
         double wb=frontX-rearX, track=leftY-rightY;
-        if(!(wb>.1) || !(track>.1) || Math.abs(w[0].xM-w[1].xM)>1e-4
-          || Math.abs(w[2].xM-w[3].xM)>1e-4 || Math.abs(w[0].yM-w[2].yM)>1e-4
-          || Math.abs(w[1].yM-w[3].yM)>1e-4)
-            throw new IllegalArgumentException("Wheel geometry must be a FL/FR/RL/RR rectangle");
+        if(!(wb>.1) || !(track>.1))
+            throw new IllegalArgumentException("Wheel geometry must have positive wheelbase and track");
+        double xTolerance=Math.max(MIN_GEOMETRY_TOLERANCE_M,wb*RELATIVE_GEOMETRY_TOLERANCE);
+        double yTolerance=Math.max(MIN_GEOMETRY_TOLERANCE_M,track*RELATIVE_GEOMETRY_TOLERANCE);
+        if(Math.abs(w[0].xM-w[1].xM)>xTolerance
+          || Math.abs(w[2].xM-w[3].xM)>xTolerance
+          || Math.abs(w[0].yM-w[2].yM)>yTolerance
+          || Math.abs(w[1].yM-w[3].yM)>yTolerance)
+            throw new IllegalArgumentException("Wheel mounts are too asymmetric for four-corner load transfer");
         double fs=(in.cgX-rearX)/wb, ls=(in.cgY-rightY)/track;
         if(fs<0 || fs>1 || ls<0 || ls>1) throw new IllegalArgumentException("CG must lie inside wheel footprint");
         double weight=checked(massKg*G), front=weight*fs, rear=weight-front;
