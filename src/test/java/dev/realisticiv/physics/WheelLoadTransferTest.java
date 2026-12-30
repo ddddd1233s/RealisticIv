@@ -34,6 +34,16 @@ public class WheelLoadTransferTest {
         double[] n=WheelLoadTransfer.calculate(wheels(),1200,new WheelLoadTransfer.Input(0,0,.55,0,18));
         for(double v:n) assertTrue(v>=0);
         assertEquals(0,n[0],0);
+        assertEquals(1200*9.80665,sum(n),1e-7);
+    }
+
+    @Test
+    public void extremeLoadTransferConservesVerticalSupportAfterWheelLift() {
+        double[] n=WheelLoadTransfer.calculate(wheels(),1200,
+                new WheelLoadTransfer.Input(0,0,.55,0,18));
+        assertEquals(1200*9.80665,sum(n),1e-7);
+        assertEquals(0.0,n[0],0.0);
+        assertTrue(n[1]>0.0 && n[2]>0.0 && n[3]>0.0);
     }
     @Test public void acceptsSmallPackMountOffsetsAndUsesAveragedWheelbaseAndTrack() {
         FourWheelSolver.WheelConfig[] w=wheels();
