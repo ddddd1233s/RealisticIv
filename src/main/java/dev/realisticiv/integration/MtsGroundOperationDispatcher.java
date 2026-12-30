@@ -5,7 +5,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Fail-safe dispatcher for the post-stock MTS ground-operation writeback.
+ * Fail-safe dispatcher for post-stock MTS ground-operation writeback.
  * Stock braking/skid/steering always runs first; writeback is attempted only when
  * the calibrated four-wheel solver reports a complete current-tick result.
  */
@@ -15,40 +15,25 @@ public final class MtsGroundOperationDispatcher {
 
     private MtsGroundOperationDispatcher() { }
 
-    /**
-     * Registers a complete replacement. Passing null restores stock MTS behavior.
-     * Register during server initialization, not from a per-tick callback.
-     */
+    /** Registers a complete post-stock replacement. Passing null restores stock-only behavior. */
     public static void register(MtsGroundOperationOverride replacement) {
         override = replacement;
-        LOGGER.info("MTS ground-operation replacement {}.",
+        LOGGER.info("MTS post-ground solver writeback {}.",
                 replacement == null ? "disabled; stock physics retained" : "registered");
     }
 
     /**
-     * Returns true when MTS should execute its original ground operations.
-     * A replacement suppresses stock operations only after it reports full success.
+     * The transformer deliberately observes MTS ground operations after the
+     * original call. Never suppress the stock call here: doing so would bypass
+     * MTS braking, skid, steering and version-specific safety behavior.
      */
     public static boolean shouldRunStock(Object candidate) {
-        if (!(candidate instanceof Entity)) return true;
-        Entity vehicle = (Entity) candidate;
-        if (vehicle.world == null || vehicle.world.isRemote) return true;
-
-        MtsGroundOperationOverride current = override;
-        if (current == null) return true;
-        try {
-            return !current.apply(vehicle);
-        } catch (Exception error) {
-            LOGGER.error("Ground-operation replacement failed; falling back to stock MTS physics.",
-                    error);
-            return true;
-        }
+        return true;
     }
 
     /**
      * Applies the registered solver result after MTS has completed its own
-     * ground operations. This is deliberately not a replacement of the MTS
-     * call: braking, skid and steering remain available as a safe fallback.
+     * ground operations. A failed or unready solver leaves the stock result intact.
      *
      * @return true only when the calibrated solver output was written
      */
