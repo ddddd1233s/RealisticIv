@@ -307,6 +307,7 @@ public final class MtsPhysicsHook {
         ENGINE_TELEMETRY.remove(vehicle);
         DRIVETRAIN_LAYOUT.remove(vehicle);
         VEHICLE_PARAMETERS.remove(vehicle);
+        PACK_WHEEL_GEOMETRY.remove(vehicle);
         MtsPowertrainRuntime.clearSample(vehicle);
         MtsFourWheelSolverRuntime.clear(vehicle);
         invalidateTerrainTelemetry(vehicle);
