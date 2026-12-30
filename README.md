@@ -611,3 +611,10 @@ stiffness or grip.
 ## Pack-derived four-corner load-transfer geometry
 
 The load-transfer solver now derives wheelbase and track from the opposing-corner averages of the four pack-backed wheel mount positions. Real vehicle packs can contain small left/right or front/rear mount offsets, so the geometry validator accepts deviations up to the greater of 2 cm or 2% of the corresponding wheelbase/track. Larger asymmetry, reversed axes, invalid geometry, or a CG outside the measured footprint still rejects the load-transfer calculation. This only relaxes geometric validation; it does not invent a center-of-gravity position or height, and the live MTS hook does not enable load transfer without an explicitly calibrated SI vehicle profile.
+
+
+## Vertical-load conservation through wheel lift and lost contact
+
+The four-corner load-transfer path now clamps a lifted wheel's negative reaction to zero and renormalizes the remaining positive corner reactions so their sum remains the vehicle weight. The solver then applies the current FL/FR/RL/RR contact mask: airborne corners receive zero road normal load, and their predicted support is redistributed across the corners that remain in contact. If no wheel is in contact, the chassis has zero road support, preserving free-fall behavior. The redistribution retains the predicted relative load shares where possible and falls back to equal shares only when all contacting corners have zero predicted support.
+
+This is a quasi-static support-conservation approximation, not a full constrained rigid-body contact solver: after multiple wheels leave the ground it preserves total vertical support but does not independently solve all roll/pitch equilibrium moments or transient impact impulses. Those still require a measured chassis/contact state and a later constrained-contact stage.
