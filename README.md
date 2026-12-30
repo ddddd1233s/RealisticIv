@@ -588,3 +588,21 @@ This is geometry metadata, not tire stiffness, inertia, suspension travel, tire-
 friction, or a measured contact patch. A pack with multiple devices in one corner
 group receives an arithmetic mean for that group, so unusual multi-wheel layouts
 still require profile-level validation before using the values in force calculations.
+
+
+## Pack geometry now hydrates the wheel solver
+
+The automatically read four-corner pack geometry is now applied to the live
+per-vehicle solver input before any explicit `FourWheelVehicleProfile` is
+applied. The adapter maps MTS local axes (x=left, y=up, z=forward) to the
+solver's documented axes (x=forward, y=left), and converts the MTS wheel
+diameter to an SI radius using the same verified conversion used by the
+existing grounded-wheel telemetry adapter.
+
+This makes pack-authored wheelbase positions and wheel radius available as
+actual solver geometry defaults, not merely diagnostics. A registered
+vehicle profile is applied afterwards and therefore retains authority to
+override those defaults. Missing or invalid pack geometry leaves the existing
+solver config unchanged. Wheel width remains available in the snapshot for
+future tire/contact modelling; it is not currently converted into tire
+stiffness or grip.
