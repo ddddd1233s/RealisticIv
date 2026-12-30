@@ -149,8 +149,16 @@ public final class MtsPhysicsHook {
                     MtsGroundContactReader.read(vehicle);
             GROUND_CONTACTS.put(vehicle, groundContacts);
             LATEST.put(vehicle, corners);
-            SOLVER_WHEELS.put(vehicle, MtsWheelSolverInputAdapter.adapt(
-                    corners, getOrCreateWheelRotationState(vehicle)));
+            double[][] wheelbasePoints = MtsWheelContactReader.readCornerWheelbasePoints(vehicle);
+            MtsWheelPackGeometryReader.Snapshot packGeometry =
+                    MtsWheelPackGeometryReader.read(vehicle, wheelbasePoints);
+            publishOrClear(PACK_WHEEL_GEOMETRY, vehicle, packGeometry);
+            MtsWheelSolverInputAdapter.AdaptedWheels adaptedWheels =
+                    MtsWheelSolverInputAdapter.adapt(corners, getOrCreateWheelRotationState(vehicle));
+            if (packGeometry != null) {
+                MtsWheelPackGeometryReader.applyToSolverConfigs(packGeometry, adaptedWheels.configs);
+            }
+            SOLVER_WHEELS.put(vehicle, adaptedWheels);
             FourWheelVehicleProfile registeredProfile = VEHICLE_PROFILES.get(vehicle);
             if (registeredProfile != null) {
                 MtsWheelSolverInputAdapter.AdaptedWheels adapted = SOLVER_WHEELS.get(vehicle);
@@ -160,9 +168,6 @@ public final class MtsPhysicsHook {
                     MtsVehicleKinematicsReader.read(vehicle);
             if (kinematics != null) {
                 KINEMATICS.put(vehicle, kinematics);
-                double[][] wheelbasePoints = MtsWheelContactReader.readCornerWheelbasePoints(vehicle);
-                publishOrClear(PACK_WHEEL_GEOMETRY, vehicle,
-                        MtsWheelPackGeometryReader.read(vehicle, wheelbasePoints));
                 MtsVehicleGeometryAdapter.Snapshot geometry =
                         MtsVehicleGeometryAdapter.read(vehicle, kinematics, wheelbasePoints);
                 if (geometry != null) {
