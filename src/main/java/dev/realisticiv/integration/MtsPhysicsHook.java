@@ -99,6 +99,8 @@ public final class MtsPhysicsHook {
                     new WeakHashMap<Entity, MtsDrivetrainLayoutReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
+    private static final Map<Entity, String> SOLVER_READINESS_REASONS =
+            Collections.synchronizedMap(new WeakHashMap<Entity, String>());
 
     private MtsPhysicsHook() { }
 
@@ -362,10 +364,11 @@ public final class MtsPhysicsHook {
             boolean solverStepCompleted = MtsFourWheelSolverRuntime.step(
                     vehicle, vehicle.world.getTotalWorldTime(),
                     MtsPowertrainRuntime.getLatest(vehicle));
-            if (solverStepCompleted) {
-                MtsFourWheelSolverRuntime.Result solverResult =
-                        MtsFourWheelSolverRuntime.getLatest(vehicle);
-                if (solverResult != null) {
+            MtsFourWheelSolverRuntime.Result solverResult =
+                    MtsFourWheelSolverRuntime.getLatest(vehicle);
+            if (solverResult != null) {
+                reportSolverReadiness(vehicle, solverResult.groundReplacementBlockReason);
+                if (solverStepCompleted) {
                     // Carry physical solver spin into the next MTS telemetry adaptation.
                     // This updates only RealisticIV's per-vehicle wheel state, not MTS motion.
                     getOrCreateWheelRotationState(vehicle).captureFrom(
@@ -773,8 +776,20 @@ public final class MtsPhysicsHook {
         VehicleState chassis = SOLVER_CHASSIS_STATE.get(vehicle);
         MtsWheelSolverInputAdapter.AdaptedWheels wheels = SOLVER_WHEELS.get(vehicle);
         double[] steering = STEERING_ANGLES.get(vehicle);
-        if (profile == null || chassis == null || wheels == null || steering == null
-                || wheels.inputs == null || wheels.inputs.length != 4) {
+        if (profile == null) {
+            reportSolverReadiness(vehicle, "no calibrated four-wheel vehicle profile registered");
+            return false;
+        }
+        if (chassis == null) {
+            reportSolverReadiness(vehicle, "MTS chassis kinematics are unavailable");
+            return false;
+        }
+        if (wheels == null || wheels.inputs == null || wheels.inputs.length != 4) {
+            reportSolverReadiness(vehicle, "MTS four-corner wheel telemetry is unavailable");
+            return false;
+        }
+        if (steering == null) {
+            reportSolverReadiness(vehicle, "four-wheel steering angles are not calibrated");
             return false;
         }
         try {
@@ -793,6 +808,38 @@ public final class MtsPhysicsHook {
             MtsFourWheelSolverRuntime.clear(vehicle);
             return false;
         }
+    }
+
+    /**
+     * Records a readiness transition once per distinct reason to avoid log spam.
+     * A null reason means the four-wheel sample passed every live-writeback gate.
+     */
+    private static void reportSolverReadiness(Entity vehicle, String reason) {
+        if (vehicle == null) return;
+        String previous;
+        synchronized (SOLVER_READINESS_REASONS) {
+            previous = SOLVER_READINESS_REASONS.get(vehicle);
+            if (reason == null) SOLVER_READINESS_REASONS.remove(vehicle);
+            else SOLVER_READINESS_REASONS.put(vehicle, reason);
+        }
+        if (reason == null) {
+            if (previous != null) {
+                LOGGER.info("RealisticIV four-wheel solver inputs are now calibrated for vehicle {}.",
+                        vehicle.getEntityId());
+            }
+        } else if (!reason.equals(previous)) {
+            LOGGER.info("RealisticIV four-wheel solver for vehicle {} remains in safe shadow mode: {}. "
+                    + "Stock MTS physics is retained.", vehicle.getEntityId(), reason);
+        }
+    }
+
+    /** Latest reason this vehicle remains in shadow mode; null means the latest sample passed its gate. */
+    public static String getFourWheelSolverReadinessBlockReason(Entity vehicle) {
+        if (vehicle == null) return "vehicle is null";
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        if (result != null) return result.groundReplacementBlockReason;
+        String reason = SOLVER_READINESS_REASONS.get(vehicle);
+        return reason == null ? "no current-tick solver sample" : reason;
     }
 
     /**
