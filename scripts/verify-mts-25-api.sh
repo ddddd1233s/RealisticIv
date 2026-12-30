@@ -32,7 +32,7 @@ done
 for symbol in 'contactPoint' 'isGrounded' 'isAirborne' 'isBlockedVertically' 'isAbleToDoGroundOperations' 'isCollided' 'contactedEntity' 'isUsingLiquidBoxes' 'collisionDepth'; do
   require "$signatures" "$symbol" "ground-box API: $symbol"
 done
-for symbol in 'getBlockHit' 'isBlockLiquid' 'getBlockSlipperiness' 'isBlockSolid' 'blockPosition' 'hitPosition' 'drivenWheels' 'currentGearVar' 'gearRatioVar' 'running'; do
+for symbol in 'getBlockHit' 'isBlockLiquid' 'getBlockSlipperiness' 'isBlockSolid' 'blockPosition' 'hitPosition' 'drivenWheels' 'currentGearVar' 'gearRatioVar' 'running' 'dragCoefficientVar' 'axleRatioVar'; do
   require "$signatures" "$symbol" "terrain/powertrain API: $symbol"
 done
 line_forces=$(grep -n -m1 'Method getForcesAndMotions:()V' "$bytecode" | cut -d: -f1)
