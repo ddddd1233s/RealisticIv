@@ -118,6 +118,31 @@ public final class MtsWheelPackGeometryReader {
         return new Snapshot(result);
     }
 
+    /**
+     * Hydrates only pack-backed wheel geometry into the SI solver DTOs.
+     * MTS local axes are x=left, y=up, z=forward; the solver uses x=forward,
+     * y=left. Explicit vehicle profiles are applied afterwards and may override
+     * these geometric defaults. Unknown values never replace existing config.
+     */
+    public static void applyToSolverConfigs(Snapshot snapshot,
+            dev.realisticiv.physics.FourWheelSolver.WheelConfig[] configs) {
+        if (snapshot == null || configs == null || configs.length != 4) {
+            throw new IllegalArgumentException("A wheel geometry snapshot and four solver configs are required");
+        }
+        for (int i = 0; i < 4; i++) {
+            if (configs[i] == null) throw new IllegalArgumentException("Wheel configs cannot contain null");
+            Corner corner = snapshot.getCorner(i);
+            if (corner.positionValid) {
+                configs[i].xM = corner.localZ;
+                configs[i].yM = corner.localX;
+            }
+            if (corner.dimensionsValid) {
+                double radiusM = MtsWheelUnits.radiusMetersFromHeight(corner.diameterNative);
+                if (finite(radiusM) && radiusM > 0.0) configs[i].wheelRadiusM = radiusM;
+            }
+        }
+    }
+
     private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
         Class<?> current = type;
         while (current != null) {
