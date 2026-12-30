@@ -29,21 +29,24 @@ public final class MtsFourWheelSolverRuntime {
         public final VerticalChassisDynamics.State vertical;
         public final ChassisAttitudeModel.State attitude;
         public final ChassisAccelerationEstimator.State acceleration;
-        public final boolean groundReplacementReady;
+        public final String groundReplacementBlockReason;
+        /** Human-readable reason why calibrated live writeback is still blocked. */
+        public final String groundReplacementBlockReason;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
                        FourWheelSolver.WheelInput[] inputs,
                        VerticalChassisDynamics.State vertical,
                        ChassisAttitudeModel.State attitude,
                        ChassisAccelerationEstimator.State acceleration,
-                       boolean groundReplacementReady) {
+                       String groundReplacementBlockReason) {
             this.tick = tick;
             this.predictedState = copyState(state);
             this.axle = copyAxle(axle);
             this.vertical = vertical;
             this.attitude = attitude;
             this.acceleration = acceleration;
-            this.groundReplacementReady = groundReplacementReady;
+            this.groundReplacementBlockReason = groundReplacementBlockReason;
+            this.groundReplacementReady = groundReplacementBlockReason == null;
             this.wheelAngularVelocityRadps = new double[4];
             this.wheelAngularPositionRad = new double[4];
             for (int i = 0; i < 4; i++) {
@@ -60,7 +63,7 @@ public final class MtsFourWheelSolverRuntime {
                 inputs[i].wheelAngularPositionRad = wheelAngularPositionRad[i];
             }
             return new Result(tick, predictedState, axle, inputs, vertical, attitude,
-                    acceleration, groundReplacementReady);
+                    acceleration, groundReplacementBlockReason);
         }
     }
 
@@ -78,7 +81,7 @@ public final class MtsFourWheelSolverRuntime {
                FourWheelSolver.WheelInput[] inputs,
                ChassisAttitudeModel.Config attitudeConfig,
                boolean loadTransferCalibrated, double cgX, double cgY, double cgHeight,
-               boolean groundReplacementReady) {
+               String groundReplacementBlockReason) {
             this.tick = tick;
             this.state = state;
             this.configs = configs;
@@ -86,7 +89,7 @@ public final class MtsFourWheelSolverRuntime {
             this.attitudeConfig = attitudeConfig.copy();
             this.loadTransferCalibrated = loadTransferCalibrated;
             this.cgX = cgX; this.cgY = cgY; this.cgHeight = cgHeight;
-            this.groundReplacementReady = groundReplacementReady;
+            this.groundReplacementBlockReason = groundReplacementBlockReason;
         }
     }
 
@@ -152,7 +155,7 @@ public final class MtsFourWheelSolverRuntime {
                     profile == null ? 0.0 : profile.getCgXMetres(),
                     profile == null ? 0.0 : profile.getCgYMetres(),
                     profile == null ? 0.0 : profile.getCgHeightMetres(),
-                    isGroundReplacementReady(stateCopy, configCopies, inputCopies, profile));
+                    getGroundReplacementBlockReason(stateCopy, configCopies, inputCopies, profile));
             entry.result = null;
         }
     }
@@ -202,7 +205,7 @@ public final class MtsFourWheelSolverRuntime {
                         sample.attitudeConfig, PhysicsEngine.fixedStepSeconds());
                 Result result = new Result(tick, workingState, axle, workingInputs,
                         verticalState, attitudeState, accelerationState,
-                        sample.groundReplacementReady);
+                        sample.groundReplacementBlockReason);
                 entry.vertical = nextVertical;
                 entry.attitude = nextAttitude;
                 if (sample.loadTransferCalibrated) entry.acceleration = nextAcceleration;
@@ -232,17 +235,47 @@ public final class MtsFourWheelSolverRuntime {
         }
     }
 
-    private static boolean isGroundReplacementReady(VehicleState state, FourWheelSolver.WheelConfig[] configs, FourWheelSolver.WheelInput[] inputs, FourWheelVehicleProfile profile) {
-        if (profile == null || state == null || configs == null || inputs == null || configs.length != 4 || inputs.length != 4 || !finitePositive(state.massKg) || !finitePositive(state.yawInertia) || !Double.isFinite(state.throttle) || !Double.isFinite(state.brake) || !Double.isFinite(state.steering)) return false;
+    /**
+     * Returns null only when all physical inputs are calibrated for live replacement.
+     * The diagnostic is intentionally conservative: missing provenance never falls
+     * back to guessed values and therefore never disables stock MTS movement.
+     */
+    private static String getGroundReplacementBlockReason(VehicleState state,
+            FourWheelSolver.WheelConfig[] configs, FourWheelSolver.WheelInput[] inputs,
+            FourWheelVehicleProfile profile) {
+        if (profile == null) return "vehicle profile is not calibrated";
+        if (state == null || configs == null || inputs == null
+                || configs.length != 4 || inputs.length != 4) return "four-wheel sample is incomplete";
+        if (!finitePositive(state.massKg)) return "vehicle mass is missing or invalid";
+        if (!finitePositive(state.yawInertia)) return "yaw inertia is missing or invalid";
+        if (!Double.isFinite(state.throttle) || !Double.isFinite(state.brake)
+                || !Double.isFinite(state.steering)) return "driver input contains a non-finite value";
         int contacts = 0;
         for (int i = 0; i < 4; i++) {
-            FourWheelSolver.WheelConfig c = configs[i]; FourWheelSolver.WheelInput in = inputs[i];
-            if (c == null || in == null || !finitePositive(c.wheelRadiusM) || !finitePositive(c.wheelInertiaKgM2) || !finitePositive(c.longitudinalStiffnessN) || !finitePositive(c.corneringStiffnessN) || !finitePositive(in.surfaceGrip) || !in.hasCalibratedSurfaceGrip
-                    || !in.hasMeasuredSlipState || !in.hasMeasuredSuspensionState
-                    || !in.hasIndependentWheelSpinState || !Double.isFinite(in.slipRatio) || !Double.isFinite(in.slipAngleRad) || !Double.isFinite(in.compressionM) || !Double.isFinite(in.compressionVelocityMps) || !Double.isFinite(in.wheelAngularVelocityRadps) || !Double.isFinite(in.wheelAngularPositionRad)) return false;
+            FourWheelSolver.WheelConfig c = configs[i];
+            FourWheelSolver.WheelInput in = inputs[i];
+            String wheel = "wheel " + i + ": ";
+            if (c == null || in == null) return wheel + "sample is missing";
+            if (!finitePositive(c.wheelRadiusM)) return wheel + "radius is not calibrated";
+            if (!finitePositive(c.wheelInertiaKgM2)) return wheel + "rotational inertia is not calibrated";
+            if (!finitePositive(c.longitudinalStiffnessN)) return wheel + "longitudinal tire stiffness is not calibrated";
+            if (!finitePositive(c.corneringStiffnessN)) return wheel + "cornering stiffness is not calibrated";
+            if (!finitePositive(in.surfaceGrip) || !in.hasCalibratedSurfaceGrip)
+                return wheel + "surface grip is not calibrated";
+            if (!in.hasMeasuredSlipState) return wheel + "slip state is not measured";
+            if (!in.hasMeasuredSuspensionState) return wheel + "suspension travel is not measured";
+            if (!in.hasIndependentWheelSpinState) return wheel + "independent wheel spin is unavailable";
+            if (!Double.isFinite(in.slipRatio) || !Double.isFinite(in.slipAngleRad))
+                return wheel + "slip telemetry is invalid";
+            if (!Double.isFinite(in.compressionM) || !Double.isFinite(in.compressionVelocityMps))
+                return wheel + "suspension telemetry is invalid";
+            if (!Double.isFinite(in.wheelAngularVelocityRadps)
+                    || !Double.isFinite(in.wheelAngularPositionRad))
+                return wheel + "wheel rotation telemetry is invalid";
             if (in.inContact) contacts++;
         }
-        return contacts >= 2;
+        if (contacts < 2) return "fewer than two wheels have ground contact";
+        return null;
     }
     private static boolean finitePositive(double value) { return Double.isFinite(value) && value > 0.0; }
 
