@@ -161,6 +161,8 @@ public final class MtsPhysicsHook {
             if (kinematics != null) {
                 KINEMATICS.put(vehicle, kinematics);
                 double[][] wheelbasePoints = MtsWheelContactReader.readCornerWheelbasePoints(vehicle);
+                publishOrClear(PACK_WHEEL_GEOMETRY, vehicle,
+                        MtsWheelPackGeometryReader.read(vehicle, wheelbasePoints));
                 MtsVehicleGeometryAdapter.Snapshot geometry =
                         MtsVehicleGeometryAdapter.read(vehicle, kinematics, wheelbasePoints);
                 if (geometry != null) {
@@ -662,6 +664,15 @@ public final class MtsPhysicsHook {
     /** Latest automatically extracted MTS pack-backed vehicle parameters (native units). */
     public static MtsVehicleParameterReader.Snapshot getLatestVehicleParameters(Entity vehicle) {
         return VEHICLE_PARAMETERS.get(vehicle);
+    }
+
+    /**
+     * Latest installed per-corner wheel dimensions and local reference points,
+     * including airborne wheels. Values retain native MTS units; they are not
+     * tire stiffness, inertia, suspension travel, or contact-patch measurements.
+     */
+    public static MtsWheelPackGeometryReader.Snapshot getLatestPackWheelGeometry(Entity vehicle) {
+        return PACK_WHEEL_GEOMETRY.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
