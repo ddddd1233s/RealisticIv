@@ -569,3 +569,22 @@ The active target is Immersive Vehicles 25.0.0 for Forge 1.12.2 (CurseForge file
 The server-side update hook now reads the live vehicle's MTS-reported mass, `dragCoefficientVar.currentValue`, and `axleRatioVar.currentValue`, and combines those values with the existing driven-wheel topology reader to expose front/rear/all-wheel-drive layout when the wheel mapping is complete. The snapshot is available through `MtsPhysicsHook.getLatestVehicleParameters(entity)`.
 
 These extracted values intentionally remain MTS-native. The adapter does not assume that MTS mass is a calibrated SI sprung mass, nor does it turn axle ratio or drag coefficient into suspension rates, tire stiffness, wheel inertia, center of gravity, or tire grip. Missing fields are marked invalid rather than filled with guessed values. Therefore this stage automates pack-backed metadata collection across supported MTS vehicles; it does not automatically create a force-ready SI solver profile or enable physics replacement by itself.
+
+
+## Automatic per-corner pack wheel geometry
+
+The server update hook now exposes `MtsPhysicsHook.getLatestPackWheelGeometry(entity)`.
+For each stable MTS corner slot (front-left, front-right, rear-left, rear-right), the
+reader samples the installed ground-device group rather than only devices grounded
+on the current tick. It records the mean installed wheel width and diameter plus the
+corner's local wheel reference point. This keeps wheel dimensions available when a
+vehicle is airborne and avoids treating a temporary loss of road contact as missing
+vehicle geometry.
+
+The snapshot preserves MTS-native dimensions and labels each corner independently.
+Missing, non-positive, or non-finite dimensions remain invalid; no default wheel
+sizes are substituted. The derived radius is only half of the reported MTS diameter.
+This is geometry metadata, not tire stiffness, inertia, suspension travel, tire-road
+friction, or a measured contact patch. A pack with multiple devices in one corner
+group receives an arithmetic mean for that group, so unusual multi-wheel layouts
+still require profile-level validation before using the values in force calculations.
