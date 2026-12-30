@@ -60,7 +60,7 @@ public final class MtsGroundOperationDispatcher {
         if (current == null) return false;
         try {
             return current.apply(vehicle);
-        } catch (RuntimeException error) {
+        } catch (Exception error) {
             LOGGER.error("Post-ground solver writeback failed; stock MTS movement is retained.", error);
             return false;
         }
