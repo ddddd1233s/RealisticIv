@@ -100,6 +100,10 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsVehicleParameterReader.Snapshot> VEHICLE_PARAMETERS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleParameterReader.Snapshot>());
+    /** Latest pack-derived four-corner wheel geometry, retained weakly per live vehicle. */
+    private static final Map<Entity, MtsWheelPackGeometryReader.Snapshot> PACK_WHEEL_GEOMETRY =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsWheelPackGeometryReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
     private static final Map<Entity, String> SOLVER_READINESS_REASONS =
