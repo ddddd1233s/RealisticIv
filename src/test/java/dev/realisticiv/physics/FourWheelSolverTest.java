@@ -142,7 +142,26 @@ public class FourWheelSolverTest {
         assertEquals(10.5, result.wheels[0].wheelAngularVelocityRadps, 1.0e-12);
         assertEquals(1.025, result.wheels[0].wheelAngularDisplacementRad, 1.0e-12);
         assertEquals(0.0, result.wheels[0].normalLoadN, 0.0);
+        assertEquals(1000.0 * 9.80665, result.totalNormalLoadN, 1.0e-6);
+        for (int i = 1; i < 4; i++) {
+            assertEquals(1000.0 * 9.80665 / 3.0,
+                    result.wheels[i].normalLoadN, 1.0e-6);
+        }
         assertEquals(0.0, result.forceXNewtons, 0.0);
+    }
+
+    @Test
+    public void twoContactPatchesCarryTheSupportedChassisLoad() {
+        FourWheelSolver.WheelInput[] input = contacts();
+        input[0].inContact = false;
+        input[1].inContact = false;
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(configs(), input, 900.0, 1.0 / 60.0);
+        assertEquals(900.0 * 9.80665, result.totalNormalLoadN, 1.0e-6);
+        assertEquals(0.0, result.wheels[0].normalLoadN, 0.0);
+        assertEquals(0.0, result.wheels[1].normalLoadN, 0.0);
+        assertEquals(900.0 * 9.80665 / 2.0, result.wheels[2].normalLoadN, 1.0e-6);
+        assertEquals(900.0 * 9.80665 / 2.0, result.wheels[3].normalLoadN, 1.0e-6);
     }
 
     @Test
