@@ -606,3 +606,8 @@ override those defaults. Missing or invalid pack geometry leaves the existing
 solver config unchanged. Wheel width remains available in the snapshot for
 future tire/contact modelling; it is not currently converted into tire
 stiffness or grip.
+
+
+## Pack-derived four-corner load-transfer geometry
+
+The load-transfer solver now derives wheelbase and track from the opposing-corner averages of the four pack-backed wheel mount positions. Real vehicle packs can contain small left/right or front/rear mount offsets, so the geometry validator accepts deviations up to the greater of 2 cm or 2% of the corresponding wheelbase/track. Larger asymmetry, reversed axes, invalid geometry, or a CG outside the measured footprint still rejects the load-transfer calculation. This only relaxes geometric validation; it does not invent a center-of-gravity position or height, and the live MTS hook does not enable load transfer without an explicitly calibrated SI vehicle profile.
