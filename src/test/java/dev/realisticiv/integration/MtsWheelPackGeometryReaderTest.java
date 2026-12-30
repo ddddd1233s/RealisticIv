@@ -36,6 +36,30 @@ public class MtsWheelPackGeometryReaderTest {
     }
 
     @Test
+    public void appliesPackGeometryInSolverAxisOrderAndPreservesUnknowns() {
+        double[][] points = {
+            new double[] {1.1, -0.3, 1.6}, new double[] {-1.1, -0.3, 1.6},
+            new double[] {1.0, -0.3, -1.4}, new double[] {-1.0, -0.3, -1.4}
+        };
+        MtsWheelPackGeometryReader.Snapshot snapshot =
+                MtsWheelPackGeometryReader.adapt(points,
+                        new double[] {0.24, Double.NaN, 0.25, 0.25},
+                        new double[] {0.68, 0.68, 0.70, 0.70},
+                        new int[] {1, 1, 1, 1});
+        dev.realisticiv.physics.FourWheelSolver.WheelConfig[] configs =
+                new dev.realisticiv.physics.FourWheelSolver.WheelConfig[4];
+        for (int i = 0; i < 4; i++) configs[i] =
+                new dev.realisticiv.physics.FourWheelSolver.WheelConfig();
+        double defaultRadius = configs[1].wheelRadiusM;
+        MtsWheelPackGeometryReader.applyToSolverConfigs(snapshot, configs);
+        assertEquals(1.6, configs[0].xM, 1.0E-9);
+        assertEquals(1.1, configs[0].yM, 1.0E-9);
+        assertEquals(0.34, configs[0].wheelRadiusM, 1.0E-9);
+        assertEquals(defaultRadius, configs[1].wheelRadiusM, 1.0E-9);
+        assertEquals(-1.4, configs[2].xM, 1.0E-9);
+    }
+
+    @Test
     public void rejectsWrongCornerArraySizes() {
         try {
             MtsWheelPackGeometryReader.adapt(new double[3][3],
