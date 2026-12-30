@@ -97,6 +97,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsDrivetrainLayoutReader.Snapshot> DRIVETRAIN_LAYOUT =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsDrivetrainLayoutReader.Snapshot>());
+    private static final Map<Entity, MtsVehicleParameterReader.Snapshot> VEHICLE_PARAMETERS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Entity, MtsVehicleParameterReader.Snapshot>());
     private static final Set<Entity> REPORTED =
             Collections.newSetFromMap(new WeakHashMap<Entity, Boolean>());
     private static final Map<Entity, String> SOLVER_READINESS_REASONS =
@@ -301,6 +304,7 @@ public final class MtsPhysicsHook {
         FORCE_OUTPUT.remove(vehicle);
         ENGINE_TELEMETRY.remove(vehicle);
         DRIVETRAIN_LAYOUT.remove(vehicle);
+        VEHICLE_PARAMETERS.remove(vehicle);
         MtsPowertrainRuntime.clearSample(vehicle);
         MtsFourWheelSolverRuntime.clear(vehicle);
         invalidateTerrainTelemetry(vehicle);
@@ -356,6 +360,10 @@ public final class MtsPhysicsHook {
             MtsDrivetrainLayoutReader.Snapshot drivetrainLayout =
                     MtsDrivetrainLayoutReader.read(vehicle);
             publishOrClear(DRIVETRAIN_LAYOUT, vehicle, drivetrainLayout);
+            // Pull mass, drag coefficient and axle ratio from the live MTS pack-backed
+            // vehicle fields. Values stay in MTS-native units until independently calibrated.
+            publishOrClear(VEHICLE_PARAMETERS, vehicle,
+                    MtsVehicleParameterReader.read(vehicle, drivetrainLayout));
             // Explicit pack profiles gate SI torque calculation; stock MTS remains untouched.
             MtsPowertrainRuntime.update(vehicle);
             // Build the per-tick solver sample directly from the calibrated MTS telemetry.
@@ -387,6 +395,7 @@ public final class MtsPhysicsHook {
             FORCE_OUTPUT.remove(vehicle);
             ENGINE_TELEMETRY.remove(vehicle);
             DRIVETRAIN_LAYOUT.remove(vehicle);
+            VEHICLE_PARAMETERS.remove(vehicle);
             MtsFourWheelSolverRuntime.clear(vehicle);
             MtsPowertrainRuntime.clearSample(vehicle);
             MtsWheelSolverInputAdapter.AdaptedWheels solverWheels = SOLVER_WHEELS.get(vehicle);
@@ -648,6 +657,11 @@ public final class MtsPhysicsHook {
     /** Latest per-engine driven-wheel topology mapped to FL, FR, RL, RR slots. */
     public static MtsDrivetrainLayoutReader.Snapshot getLatestDrivetrainLayout(Entity vehicle) {
         return DRIVETRAIN_LAYOUT.get(vehicle);
+    }
+
+    /** Latest automatically extracted MTS pack-backed vehicle parameters (native units). */
+    public static MtsVehicleParameterReader.Snapshot getLatestVehicleParameters(Entity vehicle) {
+        return VEHICLE_PARAMETERS.get(vehicle);
     }
 
     public static MtsVehicleKinematicsReader.Snapshot getLatestKinematics(Entity vehicle) {
