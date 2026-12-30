@@ -118,6 +118,16 @@ public final class FourWheelSolver {
                 ? new double[] { sprungMassKg * G / 4.0, sprungMassKg * G / 4.0,
                                  sprungMassKg * G / 4.0, sprungMassKg * G / 4.0 }
                 : WheelLoadTransfer.calculate(configs, sprungMassKg, loadTransfer);
+        boolean[] contactMask = new boolean[4];
+        for (int i = 0; i < 4; i++) {
+            if (inputs[i] == null) {
+                throw new IllegalArgumentException("Wheel configs and inputs cannot contain null entries");
+            }
+            contactMask[i] = inputs[i].inContact;
+        }
+        // Airborne corners cannot carry road reaction. Redistribute their support
+        // over the remaining contact patches; with zero contacts the result is zero.
+        baseLoads = WheelLoadTransfer.redistributeToContacts(baseLoads, contactMask);
         AxleResult total = new AxleResult();
         for (int i = 0; i < 4; i++) {
             WheelConfig c = configs[i];
