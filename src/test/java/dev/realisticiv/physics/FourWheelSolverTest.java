@@ -260,6 +260,32 @@ public class FourWheelSolverTest {
                 result.wheels[0].normalLoadN, 1.0e-6);
     }
 
+    @Test
+    public void solverIntegratesProgressiveBumpStopAndAsymmetricReboundDamping() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].springRateNpm = 30000.0;
+        config[0].damperRateNspm = 4000.0;
+        config[0].reboundDamperRateNspm = 2500.0;
+        config[0].bumpStopStartM = 0.24;
+        config[0].bumpStopRateNpm = 120000.0;
+        input[0].compressionM = 0.28;
+        input[0].compressionVelocityMps = 0.5;
+
+        FourWheelSolver.AxleResult compressed =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        assertEquals(8400.0, compressed.wheels[0].springForceN, 1.0e-9);
+        assertEquals(2000.0, compressed.wheels[0].dampingForceN, 1.0e-9);
+        assertEquals(4800.0, compressed.wheels[0].bumpStopForceN, 1.0e-9);
+        assertEquals(15200.0, compressed.wheels[0].suspensionForceN, 1.0e-9);
+
+        input[0].compressionVelocityMps = -0.5;
+        FourWheelSolver.AxleResult rebound =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        assertEquals(-1250.0, rebound.wheels[0].dampingForceN, 1.0e-9);
+        assertTrue(rebound.wheels[0].suspensionForceN < compressed.wheels[0].suspensionForceN);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void solverInputRejectsMissingSuspensionMeasurement() {
         new FourWheelSolver.WheelInput().applySuspensionKinematics(null);
