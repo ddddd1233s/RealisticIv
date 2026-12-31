@@ -356,6 +356,9 @@ public final class MtsFourWheelSolverRuntime {
             to.longitudinalForceN = from.longitudinalForceN;
             to.lateralForceN = from.lateralForceN;
             to.suspensionForceN = from.suspensionForceN;
+            to.springForceN = from.springForceN;
+            to.dampingForceN = from.dampingForceN;
+            to.bumpStopForceN = from.bumpStopForceN;
             to.wheelAngularAccelerationRadps2 = from.wheelAngularAccelerationRadps2;
             to.wheelAngularVelocityRadps = from.wheelAngularVelocityRadps;
             to.wheelAngularDisplacementRad = from.wheelAngularDisplacementRad;
