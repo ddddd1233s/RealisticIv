@@ -307,6 +307,7 @@ public final class MtsFourWheelSolverRuntime {
             to.reboundDamperRateNspm = from.reboundDamperRateNspm;
             to.springProgressionNpm2 = from.springProgressionNpm2;
             to.staticRideCompressionM = from.staticRideCompressionM;
+            to.antiRollBarRateNpm = from.antiRollBarRateNpm;
             to.bumpStopStartM = from.bumpStopStartM;
             to.bumpStopRateNpm = from.bumpStopRateNpm;
             to.bumpStopProgressionNpm2 = from.bumpStopProgressionNpm2;
@@ -365,6 +366,7 @@ public final class MtsFourWheelSolverRuntime {
             to.springForceN = from.springForceN;
             to.dampingForceN = from.dampingForceN;
             to.bumpStopForceN = from.bumpStopForceN;
+            to.antiRollForceN = from.antiRollForceN;
             to.wheelAngularAccelerationRadps2 = from.wheelAngularAccelerationRadps2;
             to.wheelAngularVelocityRadps = from.wheelAngularVelocityRadps;
             to.wheelAngularDisplacementRad = from.wheelAngularDisplacementRad;
