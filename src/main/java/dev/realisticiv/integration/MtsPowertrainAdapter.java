@@ -14,10 +14,19 @@ public final class MtsPowertrainAdapter {
         public final double drivetrainEfficiency;
         public final double reverseGearValue;
         public final double neutralGearValue;
+        public final PowertrainTorqueDistributor.DifferentialSetup differentialSetup;
 
         public EngineProfile(PowertrainTorqueDistributor.TorqueCurve torqueCurve,
                              double finalDriveRatio, double drivetrainEfficiency,
                              double reverseGearValue, double neutralGearValue) {
+            this(torqueCurve, finalDriveRatio, drivetrainEfficiency, reverseGearValue,
+                    neutralGearValue, null);
+        }
+
+        public EngineProfile(PowertrainTorqueDistributor.TorqueCurve torqueCurve,
+                             double finalDriveRatio, double drivetrainEfficiency,
+                             double reverseGearValue, double neutralGearValue,
+                             PowertrainTorqueDistributor.DifferentialSetup differentialSetup) {
             if (torqueCurve == null) throw new IllegalArgumentException("Torque curve is required");
             if (!finite(finalDriveRatio) || finalDriveRatio < 0.0)
                 throw new IllegalArgumentException("Final-drive ratio must be finite and non-negative");
@@ -32,6 +41,7 @@ public final class MtsPowertrainAdapter {
             this.drivetrainEfficiency = drivetrainEfficiency;
             this.reverseGearValue = reverseGearValue;
             this.neutralGearValue = neutralGearValue;
+            this.differentialSetup = differentialSetup;
         }
 
         private int directionFor(double currentGear) {
@@ -94,7 +104,7 @@ public final class MtsPowertrainAdapter {
                         profile.torqueCurve, engine.rpm, telemetry.throttleNative,
                         ratio, profile.finalDriveRatio, profile.drivetrainEfficiency,
                         direction, telemetry.enginesOn && engine.running,
-                        layout.drivenCorners);
+                        layout.drivenCorners, profile.differentialSetup);
             }
             return PowertrainTorqueDistributor.calculate(inputs);
         } catch (IllegalArgumentException invalidProfileOrTelemetry) {
