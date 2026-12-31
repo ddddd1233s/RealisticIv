@@ -314,6 +314,8 @@ public final class MtsFourWheelSolverRuntime {
             to.maxCompressionM = from.maxCompressionM; to.maxDroopM = from.maxDroopM;
             to.longitudinalStiffnessN = from.longitudinalStiffnessN;
             to.corneringStiffnessN = from.corneringStiffnessN;
+            to.tireReferenceLoadN = from.tireReferenceLoadN;
+            to.tireLoadSensitivityExponent = from.tireLoadSensitivityExponent;
             to.wheelRadiusM = from.wheelRadiusM; to.wheelInertiaKgM2 = from.wheelInertiaKgM2;
             to.xM = from.xM; to.yM = from.yM; to.steerAngleRad = from.steerAngleRad;
             to.driveTorqueNm = from.driveTorqueNm; to.brakeTorqueNm = from.brakeTorqueNm;
