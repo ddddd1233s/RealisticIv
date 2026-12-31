@@ -44,6 +44,13 @@ public final class MtsPowertrainAdapter {
             this.differentialSetup = differentialSetup;
         }
 
+        /** Returns an otherwise identical profile with the supplied per-tick traction limits. */
+        public EngineProfile withDifferentialSetup(
+                PowertrainTorqueDistributor.DifferentialSetup setup) {
+            return new EngineProfile(torqueCurve, finalDriveRatio, drivetrainEfficiency,
+                    reverseGearValue, neutralGearValue, setup);
+        }
+
         private int directionFor(double currentGear) {
             if (currentGear == reverseGearValue) return -1;
             if (currentGear == neutralGearValue) return 0;
