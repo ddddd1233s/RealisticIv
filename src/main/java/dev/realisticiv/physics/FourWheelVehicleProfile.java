@@ -114,6 +114,8 @@ public final class FourWheelVehicleProfile {
             to.maxDroopM = from.maxDroopM;
             to.longitudinalStiffnessN = from.longitudinalStiffnessN;
             to.corneringStiffnessN = from.corneringStiffnessN;
+            to.tireReferenceLoadN = from.tireReferenceLoadN;
+            to.tireLoadSensitivityExponent = from.tireLoadSensitivityExponent;
             to.wheelRadiusM = from.wheelRadiusM;
             to.wheelInertiaKgM2 = from.wheelInertiaKgM2;
             to.xM = from.xM;
@@ -136,6 +138,9 @@ public final class FourWheelVehicleProfile {
                 || !finiteNonNegative(source.maxDroopM)
                 || !finiteNonNegative(source.longitudinalStiffnessN)
                 || !finiteNonNegative(source.corneringStiffnessN)
+                || !finitePositive(source.tireReferenceLoadN)
+                || !finiteNonNegative(source.tireLoadSensitivityExponent)
+                || source.tireLoadSensitivityExponent > 0.5
                 || !finitePositive(source.wheelRadiusM)
                 || source.wheelRadiusM > 2.0
                 || !finitePositive(source.wheelInertiaKgM2)
@@ -165,6 +170,8 @@ public final class FourWheelVehicleProfile {
         copy.maxDroopM = source.maxDroopM;
         copy.longitudinalStiffnessN = source.longitudinalStiffnessN;
         copy.corneringStiffnessN = source.corneringStiffnessN;
+        copy.tireReferenceLoadN = source.tireReferenceLoadN;
+        copy.tireLoadSensitivityExponent = source.tireLoadSensitivityExponent;
         copy.wheelRadiusM = source.wheelRadiusM;
         copy.wheelInertiaKgM2 = source.wheelInertiaKgM2;
         copy.xM = source.xM;
