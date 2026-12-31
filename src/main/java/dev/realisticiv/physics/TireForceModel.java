@@ -30,17 +30,37 @@ public final class TireForceModel {
     public static Result calculate(double longitudinalStiffnessN, double slipRatio,
             double corneringStiffnessN, double slipAngleRad,
             double surfaceGrip, double normalLoadN) {
+        return calculate(longitudinalStiffnessN, slipRatio, corneringStiffnessN,
+                slipAngleRad, surfaceGrip, normalLoadN, 1.0, 0.0);
+    }
+
+    /**
+     * Load-sensitive tire variant. The effective friction coefficient falls as
+     * vertical load rises above the calibrated reference load. Exponent zero
+     * preserves the classic constant-mu model.
+     */
+    public static Result calculate(double longitudinalStiffnessN, double slipRatio,
+            double corneringStiffnessN, double slipAngleRad,
+            double surfaceGrip, double normalLoadN,
+            double referenceLoadN, double loadSensitivityExponent) {
         requireFinite(longitudinalStiffnessN, "longitudinalStiffnessN");
         requireFinite(slipRatio, "slipRatio");
         requireFinite(corneringStiffnessN, "corneringStiffnessN");
         requireFinite(slipAngleRad, "slipAngleRad");
         requireFinite(surfaceGrip, "surfaceGrip");
         requireFinite(normalLoadN, "normalLoadN");
+        requireFinite(referenceLoadN, "referenceLoadN");
+        requireFinite(loadSensitivityExponent, "loadSensitivityExponent");
         if (longitudinalStiffnessN < 0.0 || corneringStiffnessN < 0.0
-                || surfaceGrip < 0.0 || normalLoadN < 0.0)
-            throw new IllegalArgumentException("Tire stiffness, grip and normal load cannot be negative");
+                || surfaceGrip < 0.0 || normalLoadN < 0.0
+                || referenceLoadN <= 0.0 || loadSensitivityExponent < 0.0
+                || loadSensitivityExponent > 0.5)
+            throw new IllegalArgumentException("Invalid tire stiffness, grip or load-sensitivity calibration");
 
-        double limit = checked(surfaceGrip * normalLoadN, "friction limit");
+        double loadFactor = loadSensitivityExponent == 0.0 || normalLoadN <= EPSILON
+                ? 1.0 : clamp(Math.pow(referenceLoadN / normalLoadN,
+                        loadSensitivityExponent), 0.65, 1.15);
+        double limit = checked(surfaceGrip * normalLoadN * loadFactor, "friction limit");
         if (limit <= EPSILON || (!Double.isFinite(slipRatio) || !Double.isFinite(slipAngleRad)))
             return new Result(0.0, 0.0, limit);
 
