@@ -138,4 +138,20 @@ public class MtsPowertrainAdapterTest {
         assertArrayEquals(new double[] {1080, 1080, 0, 0},
                 result.wheelDriveTorqueNm, 1.0e-9);
     }
+
+    @Test
+    public void passesPerVehicleDifferentialCalibrationIntoLiveMtsAdapter() {
+        Vehicle v = vehicle(false);
+        PowertrainTorqueDistributor.DifferentialSetup setup =
+            new PowertrainTorqueDistributor.DifferentialSetup(
+                new double[] {0, 0, 100, 500}, 1, 0, 3, 0, 0.5, 1, 0);
+        MtsPowertrainAdapter.EngineProfile calibrated =
+            new MtsPowertrainAdapter.EngineProfile(curve(), 4.0, 0.9,
+                    -1.0, 0.0, setup);
+        PowertrainTorqueDistributor.Result result = MtsPowertrainAdapter.adapt(v,
+                new MtsPowertrainAdapter.EngineProfile[] {calibrated});
+        assertNotNull(result);
+        assertArrayEquals(new double[] {0, 0, 100, 300},
+                result.wheelDriveTorqueNm, 1.0e-9);
+    }
 }
