@@ -386,6 +386,12 @@ public final class MtsPhysicsHook {
                     MtsPowertrainRuntime.getLatest(vehicle));
             MtsFourWheelSolverRuntime.Result solverResult =
                     MtsFourWheelSolverRuntime.getLatest(vehicle);
+            // The just-completed solver sample supplies traction capacities for
+            // the next engine update; profiles are only refreshed for this exact tick.
+            if (solverStepCompleted && solverResult != null) {
+                MtsPowertrainRuntime.refreshDifferentialSetups(vehicle, solverResult,
+                        drivetrainLayout, vehicle.world.getTotalWorldTime());
+            }
             if (solverResult != null) {
                 reportSolverReadiness(vehicle, solverResult.groundReplacementBlockReason);
                 if (solverStepCompleted) {
