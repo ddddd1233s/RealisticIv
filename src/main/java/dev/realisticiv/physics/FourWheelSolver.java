@@ -262,7 +262,9 @@ public final class FourWheelSolver {
         double[] force = new double[4];
         for (int left = 0; left <= 2; left += 2) {
             int right = left + 1;
-            if (!inputs[left].inContact || !inputs[right].inContact) continue;
+            if (configs[left] == null || configs[right] == null
+                    || inputs[left] == null || inputs[right] == null
+                    || !inputs[left].inContact || !inputs[right].inContact) continue;
             double rateLeft = Math.max(0.0, finiteOrZero(configs[left].antiRollBarRateNpm));
             double rateRight = Math.max(0.0, finiteOrZero(configs[right].antiRollBarRateNpm));
             double rate = 0.5 * rateLeft + 0.5 * rateRight;
