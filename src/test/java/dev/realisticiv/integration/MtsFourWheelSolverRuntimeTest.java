@@ -13,6 +13,33 @@ import static org.junit.Assert.*;
 public class MtsFourWheelSolverRuntimeTest {
     private Object vehicle() { return new Object(); }
 
+    private static final class LayoutWheel { }
+    private static final class LayoutBox {
+        private final Object wheel;
+        LayoutBox(Object wheel) { this.wheel = wheel; }
+        public java.util.List<Object> getGroundDevices() {
+            return java.util.Collections.<Object>singletonList(wheel);
+        }
+    }
+    private static final class LayoutCollective {
+        public LayoutBox frontLeftGDB, frontRightGDB, rearLeftGDB, rearRightGDB;
+        LayoutCollective(Object fl, Object fr, Object rl, Object rr) {
+            frontLeftGDB = new LayoutBox(fl); frontRightGDB = new LayoutBox(fr);
+            rearLeftGDB = new LayoutBox(rl); rearRightGDB = new LayoutBox(rr);
+        }
+    }
+    private static final class LayoutEngine {
+        public java.util.List<Object> drivenWheels;
+        LayoutEngine(Object... wheels) { drivenWheels = java.util.Arrays.<Object>asList(wheels); }
+    }
+    private static final class LayoutVehicle {
+        public java.util.List<Object> engines = new java.util.ArrayList<Object>();
+        public LayoutCollective groundDeviceCollective;
+        LayoutVehicle(Object fl, Object fr, Object rl, Object rr) {
+            groundDeviceCollective = new LayoutCollective(fl, fr, rl, rr);
+        }
+    }
+
     private FourWheelSolver.WheelConfig[] configs() {
         FourWheelSolver.WheelConfig[] result = new FourWheelSolver.WheelConfig[4];
         for (int i = 0; i < 4; i++) {
@@ -37,6 +64,33 @@ public class MtsFourWheelSolverRuntimeTest {
             result[i].hasIndependentWheelSpinState = true;
         }
         return result;
+    }
+
+    @Test
+    public void runtimeResultBuildsDifferentialSetupFromSameTickMeasuredWheelLoads() {
+        Object vehicle = vehicle();
+        LayoutWheel fl = new LayoutWheel(), fr = new LayoutWheel();
+        LayoutWheel rl = new LayoutWheel(), rr = new LayoutWheel();
+        LayoutVehicle mts = new LayoutVehicle(fl, fr, rl, rr);
+        mts.engines.add(new LayoutEngine(rl, rr));
+        MtsDrivetrainLayoutReader.Snapshot topology = MtsDrivetrainLayoutReader.read(mts);
+        assertNotNull(topology);
+        VehicleState state = new VehicleState();
+        state.massKg = 1200.0;
+        FourWheelSolver.WheelConfig[] wheelConfigs = configs();
+        FourWheelSolver.WheelInput[] wheelInputs = inputs();
+        for (FourWheelSolver.WheelConfig config : wheelConfigs) config.wheelRadiusM = 0.32;
+        MtsFourWheelSolverRuntime.submitSample(vehicle, 71, state, wheelConfigs, wheelInputs);
+        assertTrue(MtsFourWheelSolverRuntime.step(vehicle, 71, null));
+        MtsFourWheelSolverRuntime.Result result = MtsFourWheelSolverRuntime.getLatest(vehicle);
+        PowertrainTorqueDistributor.DifferentialSetup setup =
+                result.createDifferentialSetup(topology.engines[0],
+                        1.5, 12.0, 2.0, 18.0, 0.4, 1.8, 20.0);
+        assertNotNull(setup);
+        assertEquals(0.0, setup.wheelCapacityNm[0], 0.0);
+        assertEquals(0.0, setup.wheelCapacityNm[1], 0.0);
+        assertTrue(setup.wheelCapacityNm[2] > 0.0);
+        assertTrue(setup.wheelCapacityNm[3] > 0.0);
     }
 
     @Test
