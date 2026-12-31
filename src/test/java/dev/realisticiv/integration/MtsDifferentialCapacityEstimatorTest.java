@@ -6,6 +6,33 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MtsDifferentialCapacityEstimatorTest {
+    private static final class Wheel { }
+    private static final class Box {
+        private final Object wheel;
+        Box(Object wheel) { this.wheel = wheel; }
+        public java.util.List<Object> getGroundDevices() {
+            return java.util.Collections.<Object>singletonList(wheel);
+        }
+    }
+    private static final class Collective {
+        public Box frontLeftGDB, frontRightGDB, rearLeftGDB, rearRightGDB;
+        Collective(Object fl, Object fr, Object rl, Object rr) {
+            frontLeftGDB = new Box(fl); frontRightGDB = new Box(fr);
+            rearLeftGDB = new Box(rl); rearRightGDB = new Box(rr);
+        }
+    }
+    private static final class Engine {
+        public java.util.List<Object> drivenWheels;
+        Engine(Object... wheels) { drivenWheels = java.util.Arrays.<Object>asList(wheels); }
+    }
+    private static final class Vehicle {
+        public java.util.List<Object> engines = new java.util.ArrayList<Object>();
+        public Collective groundDeviceCollective;
+        Vehicle(Object fl, Object fr, Object rl, Object rr) {
+            groundDeviceCollective = new Collective(fl, fr, rl, rr);
+        }
+    }
+
     private FourWheelSolver.WheelResult[] results(double load) {
         FourWheelSolver.WheelResult[] values = new FourWheelSolver.WheelResult[4];
         for (int i = 0; i < 4; i++) {
@@ -76,15 +103,9 @@ public class MtsDifferentialCapacityEstimatorTest {
     }
 
     private Object layoutVehicle(boolean frontDrive) {
-        MtsDrivetrainLayoutReaderTest.Wheel fl = new MtsDrivetrainLayoutReaderTest.Wheel();
-        MtsDrivetrainLayoutReaderTest.Wheel fr = new MtsDrivetrainLayoutReaderTest.Wheel();
-        MtsDrivetrainLayoutReaderTest.Wheel rl = new MtsDrivetrainLayoutReaderTest.Wheel();
-        MtsDrivetrainLayoutReaderTest.Wheel rr = new MtsDrivetrainLayoutReaderTest.Wheel();
-        MtsDrivetrainLayoutReaderTest.Vehicle v =
-                new MtsDrivetrainLayoutReaderTest.Vehicle(fl, fr, rl, rr);
-        v.engines.add(frontDrive
-                ? new MtsDrivetrainLayoutReaderTest.Engine(fl, fr)
-                : new MtsDrivetrainLayoutReaderTest.Engine(rl, rr));
+        Wheel fl = new Wheel(), fr = new Wheel(), rl = new Wheel(), rr = new Wheel();
+        Vehicle v = new Vehicle(fl, fr, rl, rr);
+        v.engines.add(frontDrive ? new Engine(fl, fr) : new Engine(rl, rr));
         return v;
     }
 
