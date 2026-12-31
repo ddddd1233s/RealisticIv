@@ -286,6 +286,46 @@ public class FourWheelSolverTest {
         assertTrue(rebound.wheels[0].suspensionForceN < compressed.wheels[0].suspensionForceN);
     }
 
+    @Test
+    public void calibratedStaticRideSagDoesNotCountVehicleWeightTwice() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (int i = 0; i < 4; i++) {
+            config[i].springRateNpm = 30000.0;
+            config[i].staticRideCompressionM = 0.10;
+            input[i].compressionM = 0.10;
+        }
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1200.0, 1.0 / 60.0);
+
+        assertEquals(1200.0 * 9.80665, result.totalNormalLoadN, 1.0e-6);
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            assertEquals(1200.0 * 9.80665 / 4.0, wheel.normalLoadN, 1.0e-6);
+            assertEquals(3000.0, wheel.springForceN, 1.0e-9);
+        }
+    }
+
+    @Test
+    public void compressionAboveStaticSagAddsOnlyIncrementalWheelLoad() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (int i = 0; i < 4; i++) {
+            config[i].springRateNpm = 30000.0;
+            config[i].staticRideCompressionM = 0.10;
+            input[i].compressionM = 0.15;
+        }
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+
+        double expectedPerWheel = 1000.0 * 9.80665 / 4.0 + 1500.0;
+        assertEquals(expectedPerWheel * 4.0, result.totalNormalLoadN, 1.0e-6);
+        for (FourWheelSolver.WheelResult wheel : result.wheels) {
+            assertEquals(expectedPerWheel, wheel.normalLoadN, 1.0e-6);
+        }
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void solverInputRejectsMissingSuspensionMeasurement() {
         new FourWheelSolver.WheelInput().applySuspensionKinematics(null);
