@@ -22,6 +22,8 @@ public final class FourWheelSolver {
         public double springProgressionNpm2 = 0.0;
         /** Measured/calibrated static ride compression used to remove spring preload from base wheel load. */
         public double staticRideCompressionM = 0.0;
+        /** Anti-roll bar wheel-rate contribution for this axle, N/m. */
+        public double antiRollBarRateNpm = 0.0;
         /** Bump stop begins before the hard compression limit. */
         public double bumpStopStartM = 0.24;
         public double bumpStopRateNpm = 120000.0;
@@ -79,6 +81,8 @@ public final class FourWheelSolver {
         public double springForceN;
         public double dampingForceN;
         public double bumpStopForceN;
+        /** Signed anti-roll-bar contribution to this wheel's vertical support. */
+        public double antiRollForceN;
         public double wheelAngularAccelerationRadps2;
         /** Wheel angular speed after this solver timestep. */
         public double wheelAngularVelocityRadps;
@@ -142,6 +146,7 @@ public final class FourWheelSolver {
         // over the remaining contact patches; with zero contacts the result is zero.
         baseLoads = WheelLoadTransfer.redistributeToContacts(baseLoads, contactMask);
         AxleResult total = new AxleResult();
+        double[] antiRollForces = calculateAntiRollForces(configs, inputs);
         for (int i = 0; i < 4; i++) {
             WheelConfig c = configs[i];
             WheelInput in = inputs[i];
@@ -169,6 +174,7 @@ public final class FourWheelSolver {
                 out.dampingForceN = suspension.dampingForceN;
                 out.bumpStopForceN = suspension.bumpStopForceN;
                 out.suspensionForceN = suspension.totalForceN;
+                out.antiRollForceN = antiRollForces[i];
 
                 // Base wheel load already contains the static m*g support.
                 // Subtract the calibrated spring force at static ride height so
@@ -182,7 +188,8 @@ public final class FourWheelSolver {
                         0.0, 0.0, finiteOrZero(c.bumpStopStartM),
                         Math.max(0.0, finiteOrZero(c.bumpStopRateNpm)),
                         Math.max(0.0, finiteOrZero(c.bumpStopProgressionNpm2)));
-                double dynamicVerticalForce = checked(out.suspensionForceN - ride.totalForceN,
+                double dynamicVerticalForce = checked(out.suspensionForceN - ride.totalForceN
+                        + out.antiRollForceN,
                         "dynamic suspension force");
                 double staticLoad = checked(baseLoads[i], "static wheel load");
                 out.normalLoadN = Math.max(0.0, checked(staticLoad + dynamicVerticalForce,
@@ -244,6 +251,28 @@ public final class FourWheelSolver {
                     "wheel angular displacement");
         }
         return total;
+    }
+
+    /**
+     * Couples left/right suspension travel through front and rear anti-roll bars.
+     * Each axle's forces are equal and opposite, so the bar redistributes wheel
+     * support without creating artificial net vertical force.
+     */
+    private static double[] calculateAntiRollForces(WheelConfig[] configs, WheelInput[] inputs) {
+        double[] force = new double[4];
+        for (int left = 0; left <= 2; left += 2) {
+            int right = left + 1;
+            if (!inputs[left].inContact || !inputs[right].inContact) continue;
+            double rateLeft = Math.max(0.0, finiteOrZero(configs[left].antiRollBarRateNpm));
+            double rateRight = Math.max(0.0, finiteOrZero(configs[right].antiRollBarRateNpm));
+            double rate = 0.5 * rateLeft + 0.5 * rateRight;
+            double leftTravel = finiteOrZero(inputs[left].compressionM);
+            double rightTravel = finiteOrZero(inputs[right].compressionM);
+            double transfer = checked(rate * (leftTravel - rightTravel), "anti-roll force");
+            force[left] = transfer;
+            force[right] = -transfer;
+        }
+        return force;
     }
 
     private static double checked(double value, String quantity) {
