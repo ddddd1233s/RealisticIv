@@ -304,6 +304,11 @@ public final class MtsFourWheelSolverRuntime {
             if (from == null) throw new IllegalArgumentException("Wheel configs cannot contain null");
             FourWheelSolver.WheelConfig to = new FourWheelSolver.WheelConfig();
             to.springRateNpm = from.springRateNpm; to.damperRateNspm = from.damperRateNspm;
+            to.reboundDamperRateNspm = from.reboundDamperRateNspm;
+            to.springProgressionNpm2 = from.springProgressionNpm2;
+            to.bumpStopStartM = from.bumpStopStartM;
+            to.bumpStopRateNpm = from.bumpStopRateNpm;
+            to.bumpStopProgressionNpm2 = from.bumpStopProgressionNpm2;
             to.maxCompressionM = from.maxCompressionM; to.maxDroopM = from.maxDroopM;
             to.longitudinalStiffnessN = from.longitudinalStiffnessN;
             to.corneringStiffnessN = from.corneringStiffnessN;
