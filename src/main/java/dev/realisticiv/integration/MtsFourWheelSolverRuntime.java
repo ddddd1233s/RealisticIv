@@ -32,8 +32,11 @@ public final class MtsFourWheelSolverRuntime {
         public final boolean groundReplacementReady;
         /** Human-readable reason why calibrated live writeback is still blocked; null means ready. */
         public final String groundReplacementBlockReason;
+        private final FourWheelSolver.WheelConfig[] wheelConfigs;
+        private final FourWheelSolver.WheelInput[] wheelInputs;
 
         private Result(long tick, VehicleState state, FourWheelSolver.AxleResult axle,
+                       FourWheelSolver.WheelConfig[] configs,
                        FourWheelSolver.WheelInput[] inputs,
                        VerticalChassisDynamics.State vertical,
                        ChassisAttitudeModel.State attitude,
@@ -47,6 +50,8 @@ public final class MtsFourWheelSolverRuntime {
             this.acceleration = acceleration;
             this.groundReplacementBlockReason = groundReplacementBlockReason;
             this.groundReplacementReady = groundReplacementBlockReason == null;
+            this.wheelConfigs = copyConfigs(configs);
+            this.wheelInputs = copyInputs(inputs);
             this.wheelAngularVelocityRadps = new double[4];
             this.wheelAngularPositionRad = new double[4];
             for (int i = 0; i < 4; i++) {
@@ -56,14 +61,26 @@ public final class MtsFourWheelSolverRuntime {
         }
 
         private Result copy() {
-            FourWheelSolver.WheelInput[] inputs = new FourWheelSolver.WheelInput[4];
-            for (int i = 0; i < 4; i++) {
-                inputs[i] = new FourWheelSolver.WheelInput();
-                inputs[i].wheelAngularVelocityRadps = wheelAngularVelocityRadps[i];
-                inputs[i].wheelAngularPositionRad = wheelAngularPositionRad[i];
-            }
-            return new Result(tick, predictedState, axle, inputs, vertical, attitude,
-                    acceleration, groundReplacementBlockReason);
+            return new Result(tick, predictedState, axle, wheelConfigs, wheelInputs,
+                    vertical, attitude, acceleration, groundReplacementBlockReason);
+        }
+    }
+
+        /**
+         * Builds a per-engine differential calibration from this exact solver tick.
+         * Returns null if topology or any driven-corner grip sample is incomplete.
+         */
+        public PowertrainTorqueDistributor.DifferentialSetup createDifferentialSetup(
+                MtsDrivetrainLayoutReader.EngineLayout layout,
+                double frontBiasRatio, double frontPreloadNm,
+                double rearBiasRatio, double rearPreloadNm,
+                double nominalFrontFraction, double centerBiasRatio,
+                double centerPreloadNm) {
+            MtsDifferentialCapacityEstimator.Estimate estimate =
+                    MtsDifferentialCapacityEstimator.estimate(axle.wheels, wheelConfigs, wheelInputs);
+            return estimate.toDifferentialSetup(layout, frontBiasRatio,
+                    frontPreloadNm, rearBiasRatio, rearPreloadNm,
+                    nominalFrontFraction, centerBiasRatio, centerPreloadNm);
         }
     }
 
@@ -203,7 +220,7 @@ public final class MtsFourWheelSolverRuntime {
                         workingState.massKg, axle, PhysicsEngine.fixedStepSeconds());
                 ChassisAttitudeModel.State attitudeState = nextAttitude.step(axle,
                         sample.attitudeConfig, PhysicsEngine.fixedStepSeconds());
-                Result result = new Result(tick, workingState, axle, workingInputs,
+                Result result = new Result(tick, workingState, axle, workingConfigs, workingInputs,
                         verticalState, attitudeState, accelerationState,
                         sample.groundReplacementBlockReason);
                 entry.vertical = nextVertical;
