@@ -351,6 +351,43 @@ public class FourWheelSolverTest {
                 result.wheels[1].normalLoadN, 1.0e-6);
     }
 
+    @Test
+    public void tireEffectiveGripFallsAsVerticalLoadRises() {
+        TireForceModel.Result light = TireForceModel.calculate(1.0e8, 1.0,
+                1.0e8, 0.0, 1.0, 1000.0, 2500.0, 0.10);
+        TireForceModel.Result heavy = TireForceModel.calculate(1.0e8, 1.0,
+                1.0e8, 0.0, 1.0, 5000.0, 2500.0, 0.10);
+
+        assertTrue(light.frictionLimitN / 1000.0 > heavy.frictionLimitN / 5000.0);
+        assertTrue(light.frictionLimitN <= 1150.0);
+        assertTrue(heavy.frictionLimitN >= 3250.0);
+    }
+
+    @Test
+    public void fourWheelSolverUsesPerWheelLoadSensitiveTireCalibration() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        for (int i = 0; i < 4; i++) {
+            config[i].longitudinalStiffnessN = 1.0e8;
+            config[i].corneringStiffnessN = 1.0e8;
+            config[i].tireReferenceLoadN = 2000.0;
+            config[i].tireLoadSensitivityExponent = 0.12;
+            input[i].slipRatio = 1.0;
+        }
+        input[0].surfaceGrip = 0.8;
+        input[1].surfaceGrip = 0.8;
+        config[0].springRateNpm = 0.0;
+        config[1].springRateNpm = 0.0;
+        input[0].compressionM = 0.0;
+        input[1].compressionM = 0.0;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+        assertEquals(0.8 * result.wheels[0].normalLoadN
+                * Math.pow(2000.0 / result.wheels[0].normalLoadN, 0.12),
+                result.wheels[0].longitudinalForceN, 2.0);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void solverInputRejectsMissingSuspensionMeasurement() {
         new FourWheelSolver.WheelInput().applySuspensionKinematics(null);
