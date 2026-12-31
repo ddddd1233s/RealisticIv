@@ -93,6 +93,42 @@ public final class MtsPowertrainRuntime {
         return true;
     }
 
+    /**
+     * Refreshes each engine's differential traction limits from a completed solver
+     * result for the same world tick. The refreshed profiles are consumed on the
+     * next MTS force callback, avoiding a same-tick feedback loop.
+     *
+     * The neutral calibration deliberately uses open-differential bias (1:1),
+     * zero preload and a 50:50 center baseline; no unverified pack LSD settings
+     * are invented. Incomplete wheel grip or drivetrain mapping leaves profiles
+     * unchanged and the caller safely retains its previous configuration.
+     */
+    public static boolean refreshDifferentialSetups(Object vehicle,
+            MtsFourWheelSolverRuntime.Result solverResult,
+            MtsDrivetrainLayoutReader.Snapshot layout, long tick) {
+        if (vehicle == null || solverResult == null || solverResult.tick != tick
+                || layout == null || !layout.mappingComplete()) return false;
+        synchronized (PROFILES) {
+            MtsPowertrainAdapter.EngineProfile[] current = PROFILES.get(vehicle);
+            if (current == null || current.length != layout.engines.length) return false;
+            MtsPowertrainAdapter.EngineProfile[] refreshed = current.clone();
+            for (int i = 0; i < refreshed.length; i++) {
+                PowertrainTorqueDistributor.DifferentialSetup setup;
+                try {
+                    setup = solverResult.createDifferentialSetup(layout.engines[i],
+                            1.0, 0.0, 1.0, 0.0, 0.5, 1.0, 0.0);
+                } catch (RuntimeException unavailable) {
+                    return false;
+                }
+                if (setup == null) return false;
+                refreshed[i] = current[i].withDifferentialSetup(setup);
+            }
+            PROFILES.put(vehicle, refreshed);
+            RESULTS.remove(vehicle);
+            return true;
+        }
+    }
+
     /** Returns a detached result; callers cannot mutate the runtime cache. */
     public static PowertrainTorqueDistributor.Result getLatest(Object vehicle) {
         if (vehicle == null) return null;
