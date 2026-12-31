@@ -16,6 +16,14 @@ public final class FourWheelSolver {
     public static final class WheelConfig {
         public double springRateNpm = 35000.0;
         public double damperRateNspm = 4200.0;
+        /** Rebound damping is independently tunable; defaults below compression damping. */
+        public double reboundDamperRateNspm = 3000.0;
+        /** Optional progressive spring term, N/m^2. */
+        public double springProgressionNpm2 = 0.0;
+        /** Bump stop begins before the hard compression limit. */
+        public double bumpStopStartM = 0.24;
+        public double bumpStopRateNpm = 120000.0;
+        public double bumpStopProgressionNpm2 = 0.0;
         public double maxCompressionM = 0.30;
         public double maxDroopM = 0.12;
         public double longitudinalStiffnessN = 90000.0;
@@ -66,6 +74,9 @@ public final class FourWheelSolver {
         public double longitudinalForceN;
         public double lateralForceN;
         public double suspensionForceN;
+        public double springForceN;
+        public double dampingForceN;
+        public double bumpStopForceN;
         public double wheelAngularAccelerationRadps2;
         /** Wheel angular speed after this solver timestep. */
         public double wheelAngularVelocityRadps;
@@ -143,12 +154,16 @@ public final class FourWheelSolver {
                 double compression = clamp(finiteOrZero(in.compressionM),
                         -Math.max(0.0, finiteOrZero(c.maxDroopM)),
                          Math.max(0.0, finiteOrZero(c.maxCompressionM)));
-                double spring = checked(Math.max(0.0, finiteOrZero(c.springRateNpm))
-                        * Math.max(0.0, compression), "spring force");
-                double compressionVelocity = finiteOrZero(in.compressionVelocityMps);
-                double damper = checked(Math.max(0.0, finiteOrZero(c.damperRateNspm))
-                        * compressionVelocity, "damper force");
-                out.suspensionForceN = Math.max(0.0, checked(spring + damper, "suspension force"));
+                SuspensionForceModel.Result suspension = SuspensionForceModel.calculate(
+                        compression, finiteOrZero(in.compressionVelocityMps),
+                        c.springRateNpm, c.springProgressionNpm2,
+                        c.damperRateNspm, c.reboundDamperRateNspm,
+                        c.bumpStopStartM, c.bumpStopRateNpm,
+                        c.bumpStopProgressionNpm2);
+                out.springForceN = suspension.springForceN;
+                out.dampingForceN = suspension.dampingForceN;
+                out.bumpStopForceN = suspension.bumpStopForceN;
+                out.suspensionForceN = suspension.totalForceN;
                 double staticLoad = checked(baseLoads[i], "static wheel load");
                 out.normalLoadN = Math.max(0.0, checked(staticLoad + out.suspensionForceN,
                         "wheel normal load"));
