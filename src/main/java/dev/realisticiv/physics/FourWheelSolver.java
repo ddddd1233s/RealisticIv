@@ -65,6 +65,25 @@ public final class FourWheelSolver {
         public boolean hasCalibratedSurfaceGrip;
         public boolean hasIndependentWheelSpinState;
 
+        /**
+         * Applies per-wheel transient tire relaxation before the force solver.
+         * Keep one TireRelaxationState per wheel and call once per physics tick.
+         */
+        public void applyRelaxedTireSlip(TireRelaxationState state,
+                double targetSlipRatio, double targetSlipAngleRad,
+                double speedMps, double dtSeconds,
+                double longitudinalRelaxationLengthM,
+                double lateralRelaxationLengthM) {
+            if (state == null) {
+                throw new IllegalArgumentException("A persistent per-wheel tire state is required");
+            }
+            TireRelaxationState.Result relaxed = state.update(targetSlipRatio,
+                    targetSlipAngleRad, speedMps, dtSeconds,
+                    longitudinalRelaxationLengthM, lateralRelaxationLengthM);
+            slipRatio = relaxed.slipRatio;
+            slipAngleRad = relaxed.slipAngleRad;
+        }
+
         /** Copies measured SI suspension travel into the solver input. */
         public void applySuspensionKinematics(SuspensionKinematics.Result suspension) {
             if (suspension == null || !suspension.valid
