@@ -64,7 +64,6 @@ public final class MtsFourWheelSolverRuntime {
             return new Result(tick, predictedState, axle, wheelConfigs, wheelInputs,
                     vertical, attitude, acceleration, groundReplacementBlockReason);
         }
-    }
 
         /**
          * Builds a per-engine differential calibration from this exact solver tick.
