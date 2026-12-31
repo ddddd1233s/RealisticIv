@@ -106,6 +106,7 @@ public final class FourWheelVehicleProfile {
             to.reboundDamperRateNspm = from.reboundDamperRateNspm;
             to.springProgressionNpm2 = from.springProgressionNpm2;
             to.staticRideCompressionM = from.staticRideCompressionM;
+            to.antiRollBarRateNpm = from.antiRollBarRateNpm;
             to.bumpStopStartM = from.bumpStopStartM;
             to.bumpStopRateNpm = from.bumpStopRateNpm;
             to.bumpStopProgressionNpm2 = from.bumpStopProgressionNpm2;
@@ -125,6 +126,7 @@ public final class FourWheelVehicleProfile {
                 || !finiteNonNegative(source.damperRateNspm)
                 || !finiteNonNegative(source.reboundDamperRateNspm)
                 || !finiteNonNegative(source.springProgressionNpm2)
+                || !finiteNonNegative(source.antiRollBarRateNpm)
                 || !finiteNonNegative(source.staticRideCompressionM)
                 || source.staticRideCompressionM > source.maxCompressionM
                 || !finiteNonNegative(source.bumpStopStartM)
@@ -155,6 +157,7 @@ public final class FourWheelVehicleProfile {
         copy.reboundDamperRateNspm = source.reboundDamperRateNspm;
         copy.springProgressionNpm2 = source.springProgressionNpm2;
         copy.staticRideCompressionM = source.staticRideCompressionM;
+        copy.antiRollBarRateNpm = source.antiRollBarRateNpm;
         copy.bumpStopStartM = source.bumpStopStartM;
         copy.bumpStopRateNpm = source.bumpStopRateNpm;
         copy.bumpStopProgressionNpm2 = source.bumpStopProgressionNpm2;
