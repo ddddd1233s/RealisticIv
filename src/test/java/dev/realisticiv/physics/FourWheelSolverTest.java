@@ -326,6 +326,31 @@ public class FourWheelSolverTest {
         }
     }
 
+    @Test
+    public void antiRollBarTransfersLoadBetweenWheelsWithoutAddingNetSupport() {
+        FourWheelSolver.WheelConfig[] config = configs();
+        FourWheelSolver.WheelInput[] input = contacts();
+        config[0].springRateNpm = 0.0;
+        config[1].springRateNpm = 0.0;
+        config[0].antiRollBarRateNpm = 10000.0;
+        config[1].antiRollBarRateNpm = 10000.0;
+        input[0].compressionM = 0.10;
+        input[1].compressionM = 0.0;
+
+        FourWheelSolver.AxleResult result =
+                FourWheelSolver.solve(config, input, 1000.0, 1.0 / 60.0);
+
+        assertEquals(1000.0, result.wheels[0].antiRollForceN, 1.0e-9);
+        assertEquals(-1000.0, result.wheels[1].antiRollForceN, 1.0e-9);
+        assertEquals(0.0, result.wheels[0].antiRollForceN
+                + result.wheels[1].antiRollForceN, 1.0e-9);
+        assertEquals(1000.0 * 9.80665, result.totalNormalLoadN, 1.0e-6);
+        assertEquals(1000.0 * 9.80665 / 4.0 + 1000.0,
+                result.wheels[0].normalLoadN, 1.0e-6);
+        assertEquals(1000.0 * 9.80665 / 4.0 - 1000.0,
+                result.wheels[1].normalLoadN, 1.0e-6);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void solverInputRejectsMissingSuspensionMeasurement() {
         new FourWheelSolver.WheelInput().applySuspensionKinematics(null);
