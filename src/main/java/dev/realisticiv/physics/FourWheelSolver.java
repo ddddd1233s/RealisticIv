@@ -20,6 +20,8 @@ public final class FourWheelSolver {
         public double reboundDamperRateNspm = 3000.0;
         /** Optional progressive spring term, N/m^2. */
         public double springProgressionNpm2 = 0.0;
+        /** Measured/calibrated static ride compression used to remove spring preload from base wheel load. */
+        public double staticRideCompressionM = 0.0;
         /** Bump stop begins before the hard compression limit. */
         public double bumpStopStartM = 0.24;
         public double bumpStopRateNpm = 120000.0;
@@ -167,15 +169,30 @@ public final class FourWheelSolver {
                 out.dampingForceN = suspension.dampingForceN;
                 out.bumpStopForceN = suspension.bumpStopForceN;
                 out.suspensionForceN = suspension.totalForceN;
+
+                // Base wheel load already contains the static m*g support.
+                // Subtract the calibrated spring force at static ride height so
+                // measured sag does not count the same vehicle weight twice.
+                double rideCompression = clamp(finiteOrZero(c.staticRideCompressionM),
+                        0.0, Math.max(0.0, finiteOrZero(c.maxCompressionM)));
+                SuspensionForceModel.Result ride = SuspensionForceModel.calculate(
+                        rideCompression, 0.0,
+                        Math.max(0.0, finiteOrZero(c.springRateNpm)),
+                        Math.max(0.0, finiteOrZero(c.springProgressionNpm2)),
+                        0.0, 0.0, finiteOrZero(c.bumpStopStartM),
+                        Math.max(0.0, finiteOrZero(c.bumpStopRateNpm)),
+                        Math.max(0.0, finiteOrZero(c.bumpStopProgressionNpm2)));
+                double dynamicVerticalForce = checked(out.suspensionForceN - ride.totalForceN,
+                        "dynamic suspension force");
                 double staticLoad = checked(baseLoads[i], "static wheel load");
-                out.normalLoadN = Math.max(0.0, checked(staticLoad + out.suspensionForceN,
+                out.normalLoadN = Math.max(0.0, checked(staticLoad + dynamicVerticalForce,
                         "wheel normal load"));
                 total.totalNormalLoadN = checked(total.totalNormalLoadN + out.normalLoadN,
                         "total normal load");
                 total.rollMomentNm = checked(total.rollMomentNm
-                        + finiteOrZero(c.yM) * out.suspensionForceN, "suspension roll moment");
+                        + finiteOrZero(c.yM) * dynamicVerticalForce, "suspension roll moment");
                 total.pitchMomentNm = checked(total.pitchMomentNm
-                        - finiteOrZero(c.xM) * out.suspensionForceN, "suspension pitch moment");
+                        - finiteOrZero(c.xM) * dynamicVerticalForce, "suspension pitch moment");
 
                 TireForceModel.Result tire = TireForceModel.calculate(
                         Math.max(0.0, finiteOrZero(c.longitudinalStiffnessN)),
