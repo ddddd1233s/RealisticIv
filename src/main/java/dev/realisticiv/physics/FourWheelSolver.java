@@ -156,10 +156,13 @@ public final class FourWheelSolver {
                          Math.max(0.0, finiteOrZero(c.maxCompressionM)));
                 SuspensionForceModel.Result suspension = SuspensionForceModel.calculate(
                         compression, finiteOrZero(in.compressionVelocityMps),
-                        c.springRateNpm, c.springProgressionNpm2,
-                        c.damperRateNspm, c.reboundDamperRateNspm,
-                        c.bumpStopStartM, c.bumpStopRateNpm,
-                        c.bumpStopProgressionNpm2);
+                        Math.max(0.0, finiteOrZero(c.springRateNpm)),
+                        Math.max(0.0, finiteOrZero(c.springProgressionNpm2)),
+                        Math.max(0.0, finiteOrZero(c.damperRateNspm)),
+                        Math.max(0.0, finiteOrZero(c.reboundDamperRateNspm)),
+                        finiteOrZero(c.bumpStopStartM),
+                        Math.max(0.0, finiteOrZero(c.bumpStopRateNpm)),
+                        Math.max(0.0, finiteOrZero(c.bumpStopProgressionNpm2)));
                 out.springForceN = suspension.springForceN;
                 out.dampingForceN = suspension.dampingForceN;
                 out.bumpStopForceN = suspension.bumpStopForceN;
