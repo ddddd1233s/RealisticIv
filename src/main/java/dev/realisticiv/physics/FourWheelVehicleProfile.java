@@ -103,6 +103,12 @@ public final class FourWheelVehicleProfile {
             FourWheelSolver.WheelConfig to = target[i];
             to.springRateNpm = from.springRateNpm;
             to.damperRateNspm = from.damperRateNspm;
+            to.reboundDamperRateNspm = from.reboundDamperRateNspm;
+            to.springProgressionNpm2 = from.springProgressionNpm2;
+            to.staticRideCompressionM = from.staticRideCompressionM;
+            to.bumpStopStartM = from.bumpStopStartM;
+            to.bumpStopRateNpm = from.bumpStopRateNpm;
+            to.bumpStopProgressionNpm2 = from.bumpStopProgressionNpm2;
             to.maxCompressionM = from.maxCompressionM;
             to.maxDroopM = from.maxDroopM;
             to.longitudinalStiffnessN = from.longitudinalStiffnessN;
@@ -117,6 +123,13 @@ public final class FourWheelVehicleProfile {
     private static FourWheelSolver.WheelConfig validatedCopy(FourWheelSolver.WheelConfig source) {
         if (source == null || !finiteNonNegative(source.springRateNpm)
                 || !finiteNonNegative(source.damperRateNspm)
+                || !finiteNonNegative(source.reboundDamperRateNspm)
+                || !finiteNonNegative(source.springProgressionNpm2)
+                || !finiteNonNegative(source.staticRideCompressionM)
+                || source.staticRideCompressionM > source.maxCompressionM
+                || !finiteNonNegative(source.bumpStopStartM)
+                || !finiteNonNegative(source.bumpStopRateNpm)
+                || !finiteNonNegative(source.bumpStopProgressionNpm2)
                 || !finitePositive(source.maxCompressionM)
                 || !finiteNonNegative(source.maxDroopM)
                 || !finiteNonNegative(source.longitudinalStiffnessN)
@@ -139,6 +152,12 @@ public final class FourWheelVehicleProfile {
         FourWheelSolver.WheelConfig copy = new FourWheelSolver.WheelConfig();
         copy.springRateNpm = source.springRateNpm;
         copy.damperRateNspm = source.damperRateNspm;
+        copy.reboundDamperRateNspm = source.reboundDamperRateNspm;
+        copy.springProgressionNpm2 = source.springProgressionNpm2;
+        copy.staticRideCompressionM = source.staticRideCompressionM;
+        copy.bumpStopStartM = source.bumpStopStartM;
+        copy.bumpStopRateNpm = source.bumpStopRateNpm;
+        copy.bumpStopProgressionNpm2 = source.bumpStopProgressionNpm2;
         copy.maxCompressionM = source.maxCompressionM;
         copy.maxDroopM = source.maxDroopM;
         copy.longitudinalStiffnessN = source.longitudinalStiffnessN;
