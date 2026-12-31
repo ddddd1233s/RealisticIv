@@ -32,6 +32,10 @@ public final class FourWheelSolver {
         public double maxDroopM = 0.12;
         public double longitudinalStiffnessN = 90000.0;
         public double corneringStiffnessN = 65000.0;
+        /** Reference normal load for calibrated tire load sensitivity, N. */
+        public double tireReferenceLoadN = 2500.0;
+        /** Zero disables load sensitivity; calibrated range is 0..0.5. */
+        public double tireLoadSensitivityExponent = 0.0;
         public double wheelRadiusM = 0.34;
         public double wheelInertiaKgM2 = 1.2;
         public double xM;
@@ -206,7 +210,9 @@ public final class FourWheelSolver {
                         finiteOrZero(in.slipRatio),
                         Math.max(0.0, finiteOrZero(c.corneringStiffnessN)),
                         finiteOrZero(in.slipAngleRad),
-                        Math.max(0.0, finiteOrZero(in.surfaceGrip)), out.normalLoadN);
+                        Math.max(0.0, finiteOrZero(in.surfaceGrip)), out.normalLoadN,
+                        Math.max(1.0, finiteOrZero(c.tireReferenceLoadN)),
+                        clamp(finiteOrZero(c.tireLoadSensitivityExponent), 0.0, 0.5));
                 fx = tire.longitudinalForceN;
                 fy = tire.lateralForceN;
 
