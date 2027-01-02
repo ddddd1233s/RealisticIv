@@ -45,7 +45,8 @@ public class ChassisAccelerationEstimatorTest {
         ChassisAccelerationEstimator.State state = estimator.update(2,
                 speed*Math.sin(yaw1), speed*Math.cos(yaw1), yaw1, dt);
         assertEquals(0.0, state.longitudinalMps2, 1.0e-8);
-        assertEquals(16.0, state.lateralMps2, 1.0e-8);
+        // 0.04 rad yaw change over 0.05 s at 8 m/s = 6.4 m/s^2.
+        assertEquals(6.4, state.lateralMps2, 1.0e-8);
     }
 
     @Test
