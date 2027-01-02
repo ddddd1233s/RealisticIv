@@ -26,6 +26,29 @@ public class ChassisAccelerationEstimatorTest {
     }
 
     @Test
+    public void steadySpeedCorneringProducesCentripetalLateralAcceleration() {
+        ChassisAccelerationEstimator estimator = new ChassisAccelerationEstimator();
+        double yaw0=0.0, yaw1=0.1, speed=10.0, dt=0.05;
+        estimator.update(1, 0.0, speed, yaw0, dt);
+        ChassisAccelerationEstimator.State state = estimator.update(2,
+                speed*Math.sin(yaw1), speed*Math.cos(yaw1), yaw1, dt);
+        assertTrue(state.valid);
+        assertEquals(0.0, state.longitudinalMps2, 1.0e-9);
+        assertEquals(20.0, state.lateralMps2, 1.0e-9);
+    }
+
+    @Test
+    public void yawWraparoundUsesShortestAngularDelta() {
+        ChassisAccelerationEstimator estimator = new ChassisAccelerationEstimator();
+        double yaw0=Math.PI-0.02, yaw1=-Math.PI+0.02, dt=0.05, speed=8.0;
+        estimator.update(1, speed*Math.sin(yaw0), speed*Math.cos(yaw0), yaw0, dt);
+        ChassisAccelerationEstimator.State state = estimator.update(2,
+                speed*Math.sin(yaw1), speed*Math.cos(yaw1), yaw1, dt);
+        assertEquals(0.0, state.longitudinalMps2, 1.0e-8);
+        assertEquals(16.0, state.lateralMps2, 1.0e-8);
+    }
+
+    @Test
     public void rejectsDuplicateTicksWithoutChangingHistory() {
         ChassisAccelerationEstimator estimator = new ChassisAccelerationEstimator();
         estimator.update(4, 1, 2, 0, 1.0/60.0);
