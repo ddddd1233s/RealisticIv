@@ -118,6 +118,11 @@ public final class PhysicsEngine {
 
         double lateralForce = checked(tireForces.forceYNewtons, "tire lateral force");
         double longitudinalForce = checked(tireForces.forceXNewtons, "tire longitudinal force");
+        double resistance = checked(LongitudinalResistanceModel.opposingForceNewtons(
+                forwardSpeed, next.massKg, next.dragCoefficient, next.frontalArea,
+                next.rollingResistance), "longitudinal resistance");
+        longitudinalForce = checked(longitudinalForce - resistance,
+                "tire and resistance longitudinal force");
         double lateralDamping = checked(-lateralSpeed * next.massKg * 1.8,
                 "lateral damping");
         double dampingLimit = checked(tireForces.totalNormalLoadN * 0.15,
