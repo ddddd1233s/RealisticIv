@@ -44,6 +44,12 @@ public final class MtsPowertrainAdapter {
             this.differentialSetup = differentialSetup;
         }
 
+        /** Returns an otherwise identical profile with a validated live MTS axle ratio. */
+        public EngineProfile withFinalDriveRatio(double ratio) {
+            return new EngineProfile(torqueCurve, ratio, drivetrainEfficiency,
+                    reverseGearValue, neutralGearValue, differentialSetup);
+        }
+
         /** Returns an otherwise identical profile with the supplied per-tick traction limits. */
         public EngineProfile withDifferentialSetup(
                 PowertrainTorqueDistributor.DifferentialSetup setup) {
@@ -75,7 +81,16 @@ public final class MtsPowertrainAdapter {
         } catch (ReflectiveOperationException unavailable) {
             return null;
         }
-        return adapt(telemetry, topology, profiles);
+        double liveAxleRatio = MtsFinalDriveRatioReader.read(mtsVehicle);
+        EngineProfile[] effectiveProfiles = profiles;
+        if (profiles != null && finite(liveAxleRatio) && liveAxleRatio > 0.0) {
+            effectiveProfiles = new EngineProfile[profiles.length];
+            for (int i = 0; i < profiles.length; i++) {
+                effectiveProfiles[i] = profiles[i] == null ? null
+                        : profiles[i].withFinalDriveRatio(liveAxleRatio);
+            }
+        }
+        return adapt(telemetry, topology, effectiveProfiles);
     }
 
     static PowertrainTorqueDistributor.Result adapt(
