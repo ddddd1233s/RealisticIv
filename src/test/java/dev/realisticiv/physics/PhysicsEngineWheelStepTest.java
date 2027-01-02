@@ -67,11 +67,12 @@ public class PhysicsEngineWheelStepTest {
 
         new PhysicsEngine().stepWithWheels(state, configs(), input);
 
-        assertEquals(2.0, state.vx, 0.0);
-        assertEquals(4.0, state.vz, 0.0);
+        assertEquals(2.0, state.vx, 1.0e-12);
+        assertTrue("aero and rolling resistance must slow an unpowered moving vehicle",
+                state.vz < 4.0);
         assertEquals(0.25, state.yawRate, 0.0);
-        assertEquals(2.0 * PhysicsEngine.fixedStepSeconds(), state.x, 1.0e-12);
-        assertEquals(4.0 * PhysicsEngine.fixedStepSeconds(), state.z, 1.0e-12);
+        assertEquals(state.vx * PhysicsEngine.fixedStepSeconds(), state.x, 1.0e-12);
+        assertEquals(state.vz * PhysicsEngine.fixedStepSeconds(), state.z, 1.0e-12);
     }
 
     @Test
