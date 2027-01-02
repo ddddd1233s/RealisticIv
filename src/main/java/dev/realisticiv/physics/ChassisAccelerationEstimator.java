@@ -2,7 +2,12 @@ package dev.realisticiv.physics;
 
 /**
  * Per-vehicle finite-difference chassis acceleration in body coordinates.
- * Input velocity is world X/Z in m/s; yaw follows VehicleState's convention.
+ * World X/Z velocity and yaw use VehicleState's coordinate convention.
+ *
+ * The estimator differentiates body-frame velocity and includes the rotating
+ * frame terms (-yawRate * lateralSpeed, +yawRate * longitudinalSpeed). This
+ * preserves centripetal acceleration during a steady-speed turn instead of
+ * incorrectly reporting zero lateral load transfer.
  */
 public final class ChassisAccelerationEstimator {
     public static final class State {
@@ -16,7 +21,7 @@ public final class ChassisAccelerationEstimator {
     }
 
     private long lastTick;
-    private double lastVx, lastVz;
+    private double lastVx, lastVz, lastYaw;
     private boolean initialized;
 
     public synchronized State update(long tick, double worldVxMps, double worldVzMps,
@@ -33,27 +38,37 @@ public final class ChassisAccelerationEstimator {
             long tickDelta=tick-lastTick;
             double elapsed=fixedStepSeconds*tickDelta;
             if (tickDelta <= 20 && Double.isFinite(elapsed) && elapsed > 0.0) {
-                double ax=(worldVxMps-lastVx)/elapsed;
-                double az=(worldVzMps-lastVz)/elapsed;
-                double sin=Math.sin(yawRadians), cos=Math.cos(yawRadians);
-                longitudinal=ax*sin+az*cos;
-                lateral=ax*cos-az*sin;
+                double oldSin=Math.sin(lastYaw), oldCos=Math.cos(lastYaw);
+                double newSin=Math.sin(yawRadians), newCos=Math.cos(yawRadians);
+                double oldLong=lastVx*oldSin+lastVz*oldCos;
+                double oldLat=lastVx*oldCos-lastVz*oldSin;
+                double newLong=worldVxMps*newSin+worldVzMps*newCos;
+                double newLat=worldVxMps*newCos-worldVzMps*newSin;
+                double yawDelta=Math.atan2(Math.sin(yawRadians-lastYaw),
+                        Math.cos(yawRadians-lastYaw));
+                double yawRate=yawDelta/elapsed;
+                double meanLong=0.5*(oldLong+newLong);
+                double meanLat=0.5*(oldLat+newLat);
+                longitudinal=(newLong-oldLong)/elapsed-yawRate*meanLat;
+                lateral=(newLat-oldLat)/elapsed+yawRate*meanLong;
                 if (!Double.isFinite(longitudinal) || !Double.isFinite(lateral))
                     throw new IllegalArgumentException("Unrepresentable chassis acceleration");
                 valid=true;
             }
         }
-        lastTick=tick; lastVx=worldVxMps; lastVz=worldVzMps; initialized=true;
+        lastTick=tick; lastVx=worldVxMps; lastVz=worldVzMps;
+        lastYaw=yawRadians; initialized=true;
         return new State(tick,valid,longitudinal,lateral);
     }
 
     public synchronized ChassisAccelerationEstimator copy() {
         ChassisAccelerationEstimator c=new ChassisAccelerationEstimator();
-        c.lastTick=lastTick; c.lastVx=lastVx; c.lastVz=lastVz; c.initialized=initialized;
+        c.lastTick=lastTick; c.lastVx=lastVx; c.lastVz=lastVz;
+        c.lastYaw=lastYaw; c.initialized=initialized;
         return c;
     }
 
     public synchronized void reset() {
-        lastTick=0; lastVx=0; lastVz=0; initialized=false;
+        lastTick=0; lastVx=0; lastVz=0; lastYaw=0; initialized=false;
     }
 }
