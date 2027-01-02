@@ -49,7 +49,7 @@ public class PhysicsEngineTransactionalStepTest {
             new PhysicsEngine().step(state);
             fail("unrepresentable position must reject the whole step");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("world Z position"));
+            assertTrue(expected.getMessage().contains("longitudinal resistance"));
         }
 
         assertStateUnchanged(state, 0.0, originalZ, 0.0, originalVz,
