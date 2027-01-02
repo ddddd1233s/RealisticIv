@@ -32,8 +32,12 @@ public final class MtsPackVehiclePhysicsCalibration {
      * and leaves the target unchanged if pack values or conversions are invalid.
      */
     public boolean apply(MtsPackVehicleSnapshot snapshot, VehicleState target) {
-        if (snapshot == null || target == null || snapshot.vehicleParameters == null) return false;
-        MtsVehicleParameterReader.Snapshot parameters = snapshot.vehicleParameters;
+        return snapshot != null && apply(snapshot.vehicleParameters, target);
+    }
+
+    /** Applies a previously captured native parameter snapshot without rereading MTS fields. */
+    public boolean apply(MtsVehicleParameterReader.Snapshot parameters, VehicleState target) {
+        if (parameters == null || target == null) return false;
         if (!parameters.massValid || !parameters.dragCoefficientValid) return false;
 
         double massKg = parameters.massNative * massNativeToKg;
