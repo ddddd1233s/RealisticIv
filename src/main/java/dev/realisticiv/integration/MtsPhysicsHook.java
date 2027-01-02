@@ -97,6 +97,9 @@ public final class MtsPhysicsHook {
     private static final Map<Entity, MtsDrivetrainLayoutReader.Snapshot> DRIVETRAIN_LAYOUT =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsDrivetrainLayoutReader.Snapshot>());
+    /** Explicit SI conversion profiles; absent calibration means no pack-to-SI write. */
+    private static final Map<Entity, MtsPackVehiclePhysicsCalibration> PACK_PHYSICS_CALIBRATIONS =
+            Collections.synchronizedMap(new WeakHashMap<Entity, MtsPackVehiclePhysicsCalibration>());
     private static final Map<Entity, MtsVehicleParameterReader.Snapshot> VEHICLE_PARAMETERS =
             Collections.synchronizedMap(
                     new WeakHashMap<Entity, MtsVehicleParameterReader.Snapshot>());
@@ -254,6 +257,13 @@ public final class MtsPhysicsHook {
                         if (profile != null) {
                             profile.applyTo(solverState,
                                     SOLVER_WHEELS.get(vehicle).configs);
+                        }
+                        MtsPackVehiclePhysicsCalibration packCalibration =
+                                PACK_PHYSICS_CALIBRATIONS.get(vehicle);
+                        MtsVehicleParameterReader.Snapshot packParameters =
+                                VEHICLE_PARAMETERS.get(vehicle);
+                        if (packCalibration != null && packParameters != null) {
+                            packCalibration.apply(MtsPackVehicleSnapshot.read(vehicle), solverState);
                         }
                     }
                 } else {
@@ -597,6 +607,18 @@ public final class MtsPhysicsHook {
 
     public static MtsForceOutputReader.Snapshot getLatestForceOutput(Entity vehicle) {
         return FORCE_OUTPUT.get(vehicle);
+    }
+
+    /** Registers or clears explicit per-vehicle SI mass/aero conversion. */
+    public static void registerPackPhysicsCalibration(Entity vehicle,
+            MtsPackVehiclePhysicsCalibration calibration) {
+        if (vehicle == null) throw new IllegalArgumentException("Vehicle is required");
+        if (calibration == null) PACK_PHYSICS_CALIBRATIONS.remove(vehicle);
+        else PACK_PHYSICS_CALIBRATIONS.put(vehicle, calibration);
+    }
+
+    public static void unregisterPackPhysicsCalibration(Entity vehicle) {
+        if (vehicle != null) PACK_PHYSICS_CALIBRATIONS.remove(vehicle);
     }
 
     /** Registers explicit pack-specific SI engine profiles for this live vehicle. */
