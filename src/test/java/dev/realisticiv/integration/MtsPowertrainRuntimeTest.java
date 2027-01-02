@@ -113,6 +113,61 @@ public class MtsPowertrainRuntimeTest {
         assertArrayEquals(new double[] {0, 0, 0, 0}, driveTorques(wheels), 0.0);
     }
 
+    @Test
+    public void solverTractionCapacityRefreshesDifferentialForNextPowertrainTick() {
+        MtsPowertrainAdapterTest.Vehicle v = vehicle();
+        MtsPowertrainRuntime.register(v, new MtsPowertrainAdapter.EngineProfile[] {profile()});
+        FourWheelSolver.WheelConfig[] wheelConfigs = configs();
+        FourWheelSolver.WheelInput[] wheelInputs = new FourWheelSolver.WheelInput[4];
+        for (int i = 0; i < 4; i++) {
+            wheelConfigs[i].wheelRadiusM = 0.32;
+            wheelInputs[i] = new FourWheelSolver.WheelInput();
+            wheelInputs[i].inContact = true;
+            wheelInputs[i].surfaceGrip = 0.10;
+            wheelInputs[i].hasCalibratedSurfaceGrip = true;
+        }
+        dev.realisticiv.physics.VehicleState state = new dev.realisticiv.physics.VehicleState();
+        state.massKg = 1200.0;
+        Object solverVehicle = new Object();
+        MtsFourWheelSolverRuntime.submitSample(solverVehicle, 901, state, wheelConfigs, wheelInputs);
+        assertTrue(MtsFourWheelSolverRuntime.step(solverVehicle, 901, null));
+        MtsFourWheelSolverRuntime.Result solver = MtsFourWheelSolverRuntime.getLatest(solverVehicle);
+        MtsDrivetrainLayoutReader.Snapshot layout = MtsDrivetrainLayoutReader.read(v);
+        assertNotNull(layout);
+        assertTrue(MtsPowertrainRuntime.refreshDifferentialSetups(v, solver, layout, 901));
+        PowertrainTorqueDistributor.Result limited = MtsPowertrainRuntime.update(v);
+        assertNotNull(limited);
+        double totalFrontTorque = Math.abs(limited.wheelDriveTorqueNm[0])
+                + Math.abs(limited.wheelDriveTorqueNm[1]);
+        assertTrue("measured low-grip capacity must limit delivered axle torque", totalFrontTorque < 1080.0);
+    }
+
+    @Test
+    public void differentialRefreshRejectsStaleSolverTickWithoutChangingProfile() {
+        MtsPowertrainAdapterTest.Vehicle v = vehicle();
+        MtsPowertrainRuntime.register(v, new MtsPowertrainAdapter.EngineProfile[] {profile()});
+        FourWheelSolver.WheelConfig[] wheelConfigs = configs();
+        FourWheelSolver.WheelInput[] wheelInputs = new FourWheelSolver.WheelInput[4];
+        for (int i = 0; i < 4; i++) {
+            wheelConfigs[i].wheelRadiusM = 0.32;
+            wheelInputs[i] = new FourWheelSolver.WheelInput();
+            wheelInputs[i].inContact = true;
+            wheelInputs[i].surfaceGrip = 0.5;
+            wheelInputs[i].hasCalibratedSurfaceGrip = true;
+        }
+        dev.realisticiv.physics.VehicleState state = new dev.realisticiv.physics.VehicleState();
+        state.massKg = 1200.0;
+        Object solverVehicle = new Object();
+        MtsFourWheelSolverRuntime.submitSample(solverVehicle, 902, state, wheelConfigs, wheelInputs);
+        assertTrue(MtsFourWheelSolverRuntime.step(solverVehicle, 902, null));
+        MtsFourWheelSolverRuntime.Result stale = MtsFourWheelSolverRuntime.getLatest(solverVehicle);
+        MtsDrivetrainLayoutReader.Snapshot layout = MtsDrivetrainLayoutReader.read(v);
+        assertFalse(MtsPowertrainRuntime.refreshDifferentialSetups(v, stale, layout, 903));
+        PowertrainTorqueDistributor.Result unchanged = MtsPowertrainRuntime.update(v);
+        assertNotNull(unchanged);
+        assertArrayEquals(new double[] {1080, 1080, 0, 0}, unchanged.wheelDriveTorqueNm, 1.0e-9);
+    }
+
     private FourWheelSolver.WheelConfig[] configs() {
         FourWheelSolver.WheelConfig[] wheels = new FourWheelSolver.WheelConfig[4];
         for (int i = 0; i < wheels.length; i++) wheels[i] = new FourWheelSolver.WheelConfig();
