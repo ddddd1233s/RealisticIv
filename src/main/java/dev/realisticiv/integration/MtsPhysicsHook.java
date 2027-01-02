@@ -263,7 +263,7 @@ public final class MtsPhysicsHook {
                         MtsVehicleParameterReader.Snapshot packParameters =
                                 VEHICLE_PARAMETERS.get(vehicle);
                         if (packCalibration != null && packParameters != null) {
-                            packCalibration.apply(MtsPackVehicleSnapshot.read(vehicle), solverState);
+                            packCalibration.apply(packParameters, solverState);
                         }
                     }
                 } else {
